@@ -1,6 +1,6 @@
 // js/modules/salon.js
 import { db } from '../firebase.js';
-import { collection, addDoc, query, where, serverTimestamp, doc, updateDoc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js";
+import { collection, addDoc, query, where, serverTimestamp, doc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js";
 import { state, esc, escJs, money, todayStr, thisMonthStr, thisYearStr, showToast } from '../core.js';
 
 // ═══════════════════════════════════════════
@@ -10,27 +10,27 @@ let allBranches = [];
 let allServices = [];
 let allSales = [];
 let allExpenses = [];
-let allPayments = [];
-let allCustomers = [];
+let allStaff = [];
 let cart = [];
 
 let editingServiceId = null;
-let editingCustomerName = null;
-let currentCustomerName = null;
+let editingStaffId = null;
+let currentStaffId = null;
+let staffProfilePeriod = 'month';
 
-let servicePage = 1, ordersPage = 1, customersPage = 1, expensesPage = 1;
-let servicePerPage = 10, ordersPerPage = 10, customersPerPage = 10, expensesPerPage = 10;
+let servicePage = 1, ordersPage = 1, staffPage = 1, expensesPage = 1;
+let servicePerPage = 10, ordersPerPage = 10, staffPerPage = 10, expensesPerPage = 10;
 
 let openCategories = new Set();
 let orderDateFilter = 'recent';
 let expenseDateFilter = 'recent';
 let reportType = 'daily';
 
-let unsubBranches = null, unsubServices = null, unsubSales = null, unsubExpenses = null, unsubPayments = null, unsubCustomers = null;
+let unsubBranches = null, unsubServices = null, unsubSales = null, unsubExpenses = null, unsubStaff = null;
 
 const SERVICE_MODAL_ID = 'salonServiceModal';
-const PROFILE_MODAL_ID = 'customerProfileModal';
-const EDIT_CUSTOMER_MODAL_ID = 'editCustomerModal';
+const STAFF_MODAL_ID = 'salonStaffModal';
+const STAFF_PROFILE_MODAL_ID = 'staffProfileModal';
 
 const SALON_MODALS_HTML = `
 <div class="modal-overlay" id="${SERVICE_MODAL_ID}">
@@ -55,8 +55,10 @@ const SALON_MODALS_HTML = `
       </datalist>
       <label class="field-label">💇 Service Name *</label>
       <input type="text" id="salonSvcName" placeholder="e.g. Fade Haircut / ሜካፕ / ጥፍር">
-      <label class="field-label">👨‍🎨 Default Stylist / Barber</label>
-      <input type="text" id="salonSvcStylist" placeholder="e.g. Dawit / Selam">
+      <label class="field-label">👨‍🎨 Default Stylist / Barber (Optional)</label>
+      <select id="salonSvcStylist">
+        <option value="">-- No Default --</option>
+      </select>
       <label class="field-label">💰 Price (ETB) *</label>
       <input type="number" id="salonSvcPrice" placeholder="0.00" step="any">
       <button class="btn btn-success" onclick="window.saveSalonService()" id="saveSalonSvcBtn">💾 Save</button>
@@ -64,29 +66,54 @@ const SALON_MODALS_HTML = `
   </div>
 </div>
 
-<div class="modal-overlay" id="${PROFILE_MODAL_ID}">
+<div class="modal-overlay" id="${STAFF_MODAL_ID}">
   <div class="modal-content">
     <div class="modal-header">
-      <h3>👤 Customer Profile</h3>
-      <button class="modal-close" onclick="window.closeCustomerProfile()">×</button>
+      <h3 id="salonStaffModalTitle">➕ Add Staff Member</h3>
+      <button class="modal-close" onclick="window.closeStaffModal()">×</button>
     </div>
-    <div class="modal-body" id="customerProfileBody"></div>
+    <div class="modal-body">
+      <div id="staffBranchSection" style="display:none;">
+        <label class="field-label" style="margin-top:0;">🏢 Branch *</label>
+        <select id="staffBranch"></select>
+      </div>
+      <label class="field-label" style="margin-top:0;">👤 Staff Name *</label>
+      <input type="text" id="staffNameInput" placeholder="e.g. Dawit / Selam">
+      <label class="field-label">📞 Phone</label>
+      <input type="text" id="staffPhoneInput" placeholder="+251...">
+      <label class="field-label">🎭 Role / Specialty</label>
+      <input list="staffRoleList" id="staffRoleInput" placeholder="e.g. Stylist, Barber, Washer, Nail Tech">
+      <datalist id="staffRoleList">
+        <option value="Stylist / Barber">
+        <option value="Hair Stylist">
+        <option value="Barber">
+        <option value="Washer / Assistant">
+        <option value="Makeup Artist">
+        <option value="Nail Technician">
+      </datalist>
+      <label class="field-label">🤝 Contract Type (የኮሚሽን ውል)</label>
+      <select id="staffHasCommission" onchange="window.toggleStaffCommissionFields()">
+        <option value="yes">✅ Commission Based (በኮሚሽን ውል)</option>
+        <option value="no">❌ No Commission / Fixed Salary (ኮሚሽን የለውም)</option>
+      </select>
+      <div id="staffCommissionFields">
+        <label class="field-label">✂️ Main Service Commission % (ዋና ስራ ሲሰራ)</label>
+        <input type="number" id="staffServicePct" placeholder="e.g. 40 or 50 (0 if none)" min="0" max="100" step="any" value="0">
+        <label class="field-label">🧴 Wash / Assist Commission % (ፀጉር ሲያጥብ / ሲያግዝ)</label>
+        <input type="number" id="staffWashPct" placeholder="e.g. 15 or 20 (0 if none)" min="0" max="100" step="any" value="0">
+      </div>
+      <button class="btn btn-success" onclick="window.saveStaffMember()" id="saveStaffBtn" style="margin-top:14px;">💾 Save Staff</button>
+    </div>
   </div>
 </div>
 
-<div class="modal-overlay" id="${EDIT_CUSTOMER_MODAL_ID}">
+<div class="modal-overlay" id="${STAFF_PROFILE_MODAL_ID}">
   <div class="modal-content">
     <div class="modal-header">
-      <h3>✏️ Edit Customer</h3>
-      <button class="modal-close" onclick="window.closeEditCustomerModal()">×</button>
+      <h3>👨‍🎨 Staff Performance & Commission</h3>
+      <button class="modal-close" onclick="window.closeStaffProfile()">×</button>
     </div>
-    <div class="modal-body">
-      <label class="field-label" style="margin-top:0;">👤 Customer Name *</label>
-      <input type="text" id="editCustName" placeholder="Customer name">
-      <label class="field-label">📞 Phone</label>
-      <input type="text" id="editCustPhone" placeholder="+251...">
-      <button class="btn btn-success" onclick="window.saveEditedCustomer()">💾 Save Changes</button>
-    </div>
+    <div class="modal-body" id="staffProfileBody"></div>
   </div>
 </div>
 `;
@@ -101,9 +128,8 @@ export const SalonModule = {
     { id: 'panelMobileHome', label: 'Home', icon: '🏠', default: true },
     { id: 'panel2', label: 'Sell', icon: '✂️' },
     { id: 'panel3', label: 'Sales', icon: '📜' },
-    { id: 'panelCustomers', label: 'Customers', icon: '👥' },
+    { id: 'panelStaff', label: 'Staff', icon: '👨‍🎨' },
     { id: 'panel8', label: 'More', icon: '⚙️' },
-    // ከዚህ በታች ያሉት በሞባይል ማውጫ ላይ አይታዩም (slice(0, 5))
     { id: 'panel1', label: 'Services', icon: '💇‍♀️' },
     { id: 'panel4', label: 'Expenses', icon: '💸' },
     { id: 'panel6', label: 'Reports', icon: '📊' }
@@ -123,7 +149,7 @@ export const SalonModule = {
         <div class="qa-card" onclick="switchPage('panel2', null)"><div class="qa-icon" style="background:rgba(245,158,11,0.1); color:var(--warning);">✂️</div><div class="qa-title">New Service Sale</div></div>
         <div class="qa-card" onclick="switchPage('panel1', null)"><div class="qa-icon" style="background:rgba(59,130,246,0.1); color:var(--info);">💇‍♀️</div><div class="qa-title">Services</div></div>
         <div class="qa-card" onclick="switchPage('panel3', null)"><div class="qa-icon" style="background:rgba(16,185,129,0.1); color:var(--success);">📜</div><div class="qa-title">Sales</div></div>
-        <div class="qa-card" onclick="switchPage('panelCustomers', null)"><div class="qa-icon" style="background:rgba(139,92,246,0.1); color:#8b5cf6;">👥</div><div class="qa-title">Customers</div></div>
+        <div class="qa-card" onclick="switchPage('panelStaff', null)"><div class="qa-icon" style="background:rgba(139,92,246,0.1); color:#8b5cf6;">👨‍🎨</div><div class="qa-title">Staff & Commission</div></div>
         <div class="qa-card" onclick="switchPage('panel4', null)"><div class="qa-icon" style="background:rgba(239,68,68,0.1); color:var(--danger);">💸</div><div class="qa-title">Expenses</div></div>
         <div class="qa-card" onclick="switchPage('panel6', null)"><div class="qa-icon" style="background:rgba(59,130,246,0.1); color:var(--info);">📊</div><div class="qa-title">Reports</div></div>
       </div>
@@ -141,17 +167,19 @@ export const SalonModule = {
         <div class="pos-cart">
           <div class="pos-cart-header">
             <div id="posBranchSection" style="display:none; margin-bottom:12px;"><label class="field-label" style="margin-top:0;">🏢 Branch *</label><select id="orderBranch" style="margin-bottom:8px;"></select></div>
-            <label class="field-label" style="margin-top:0;">👤 Customer *</label>
-            <input type="text" id="orderCustomer" placeholder="Customer name (or Walk-in)" list="customerList" style="margin-bottom:8px;"><datalist id="customerList"></datalist>
-            <label class="field-label">📞 Phone</label><input type="text" id="orderPhone" placeholder="+251..." style="margin-bottom:8px;">
-            <label class="field-label">👨‍🎨 Stylist / Barber</label><input type="text" id="orderStylist" placeholder="e.g. Dawit / Selam" style="margin-bottom:8px;">
-            <label class="field-label">📅 Date *</label><input type="date" id="orderDate" style="margin-bottom:8px;">
-            <label class="field-label">💳 Payment Type</label><select id="orderPaymentType" style="margin-bottom:8px;"><option value="cash">💵 Cash</option><option value="transfer">🏦 Transfer</option></select>
+            <label class="field-label" style="margin-top:0;">👤 Customer (Optional)</label>
+            <input type="text" id="orderCustomer" placeholder="Walk-in (or enter name)" style="margin-bottom:8px;">
+            <label class="field-label">📞 Phone (Optional)</label>
+            <input type="text" id="orderPhone" placeholder="+251..." style="margin-bottom:8px;">
+            <label class="field-label">📅 Date *</label>
+            <input type="date" id="orderDate" style="margin-bottom:8px;">
+            <label class="field-label">💳 Payment Type</label>
+            <select id="orderPaymentType" style="margin-bottom:8px;"><option value="cash">💵 Cash</option><option value="transfer">🏦 Transfer</option></select>
           </div>
           <div class="pos-cart-items" id="cartList"></div>
           <div class="pos-cart-footer">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;"><span style="font-size:14px; font-weight:700;">Total:</span><span id="cartTotal" style="font-size:20px; font-weight:800; color:var(--primary);">0.00 ETB</span></div>
-            <label class="field-label" style="margin-top:0;">💰 Paid Amount</label><input type="number" id="orderPaid" placeholder="0.00" step="any" oninput="window.updateUnpaidDisplay()" style="margin-bottom:12px;">
+            <label class="field-label" style="margin-top:0;">💰 Paid Amount</label><input type="number" id="orderPaid" placeholder="Leave empty for full amount" step="any" oninput="window.updateUnpaidDisplay()" style="margin-bottom:12px;">
             <div style="font-size:13px; color:var(--danger); font-weight:600; margin-bottom:12px;" id="unpaidDisplay">📝 Unpaid: 0.00 ETB</div>
             <button class="btn btn-success" onclick="window.completeOrder()">💸 Complete Sale</button>
             <button class="btn btn-outline" onclick="window.clearCart()">🗑️ Clear</button>
@@ -166,7 +194,7 @@ export const SalonModule = {
     { id: 'panel3', html: `
       <div class="card">
         <div class="card-title"><span>📜 Sales History</span></div>
-        <div class="filter-bar"><input type="text" id="searchOrders" placeholder="🔍 Search customer or stylist..." oninput="window.slOrdersSearch()"><select id="orderBranchFilter" onchange="window.slOrdersSearch()" style="display:none; width:auto;"><option value="all">📊 All Branches</option></select></div>
+        <div class="filter-bar"><input type="text" id="searchOrders" placeholder="🔍 Search staff, service, customer..." oninput="window.slOrdersSearch()"><select id="orderBranchFilter" onchange="window.slOrdersSearch()" style="display:none; width:auto;"><option value="all">📊 All Branches</option></select></div>
         <div class="date-filter-chips" id="orderDateChips">
           <button class="date-chip active" onclick="window.setOrderDateFilter('recent', this)">Recent</button>
           <button class="date-chip" onclick="window.setOrderDateFilter('date', this)">Date</button>
@@ -178,12 +206,23 @@ export const SalonModule = {
         <div class="pagination-controls" id="ordersPagination"></div>
       </div>
     `},
-    { id: 'panelCustomers', html: `
+    { id: 'panelStaff', html: `
       <div class="card">
-        <div class="card-title"><span>👥 Customers</span></div>
-        <div class="filter-bar"><input type="text" id="searchCustomers" placeholder="🔍 Search customer..." oninput="window.slCustomersSearch()"><select id="customerBranchFilter" onchange="window.slCustomersSearch()" style="display:none; width:auto;"><option value="all">📊 All Branches</option></select></div>
-        <div id="customersListContainer"></div>
-        <div class="pagination-controls" id="customersPagination"></div>
+        <div class="card-title">
+          <span>👨‍🎨 Staff & Commission Tracker</span>
+          <button class="btn btn-primary btn-sm" onclick="window.openStaffModal()">➕ Add Staff</button>
+        </div>
+        <div class="filter-bar">
+          <input type="text" id="searchStaff" placeholder="🔍 Search staff name or role..." oninput="window.slStaffSearch()">
+          <select id="staffPeriodFilter" onchange="window.renderStaffList()" style="width:auto;">
+            <option value="today">📅 Today (ዛሬ)</option>
+            <option value="month" selected>📆 This Month (በዚህ ወር)</option>
+            <option value="all">📊 All Time (ሁሉም)</option>
+          </select>
+          <select id="staffBranchFilter" onchange="window.slStaffSearch()" style="display:none; width:auto;"><option value="all">📊 All Branches</option></select>
+        </div>
+        <div id="staffListContainer"></div>
+        <div class="pagination-controls" id="staffPagination"></div>
       </div>
     `},
     { id: 'panel4', html: `
@@ -193,8 +232,8 @@ export const SalonModule = {
           <h4 style="font-size:14px; font-weight:700; margin-bottom:12px;">➕ Add Expense</h4>
           <div id="expBranchSection" style="display:none; margin-bottom:12px;"><label class="field-label" style="margin-top:0;">🏢 Branch *</label><select id="expBranch"></select></div>
           <label class="field-label" style="margin-top:0;">📁 Category *</label>
-          <input list="expenseCategoryList" id="expCategory" placeholder="e.g. 🏠 Rent, 🧴 Salon Supplies">
-          <datalist id="expenseCategoryList"><option value="🏠 Rent"><option value="⚡ Electricity"><option value="💧 Water"><option value="🧴 Salon Supplies"><option value="👥 Salary"><option value="📱 Phone"></datalist>
+          <input list="expenseCategoryList" id="expCategory" placeholder="e.g. 🏠 Rent, 🧴 Salon Supplies, 👥 Commission/Salary">
+          <datalist id="expenseCategoryList"><option value="🏠 Rent"><option value="⚡ Electricity"><option value="💧 Water"><option value="🧴 Salon Supplies"><option value="👥 Staff Salary / Commission"><option value="📱 Phone"></datalist>
           <label class="field-label">💰 Amount (ETB) *</label><input type="number" id="expAmount" placeholder="0.00" step="any">
           <label class="field-label">📅 Date *</label><input type="date" id="expDate">
           <label class="field-label">📝 Note</label><input type="text" id="expNote" placeholder="Additional details...">
@@ -234,7 +273,7 @@ export const SalonModule = {
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
           <div class="summary-box blue" style="margin-bottom:0;"><div class="label">Profit</div><div class="value" id="repProfit" style="font-size:20px;">0.00</div></div>
-          <div class="summary-box red" style="margin-bottom:0;"><div class="label">Unpaid</div><div class="value" id="repUnpaid" style="font-size:20px;">0.00</div></div>
+          <div class="summary-box orange" style="margin-bottom:0;"><div class="label">Staff Commissions</div><div class="value" id="repCommissions" style="font-size:20px;">0.00</div></div>
         </div>
         <div class="payment-breakdown">
           <div class="payment-breakdown-item cash"><div class="label">💵 Cash</div><div class="value" id="repCash">0.00</div></div>
@@ -273,8 +312,8 @@ export const SalonModule = {
     if (modalHost) {
       if (
         !document.getElementById(SERVICE_MODAL_ID) ||
-        !document.getElementById(PROFILE_MODAL_ID) ||
-        !document.getElementById(EDIT_CUSTOMER_MODAL_ID)
+        !document.getElementById(STAFF_MODAL_ID) ||
+        !document.getElementById(STAFF_PROFILE_MODAL_ID)
       ) {
         modalHost.insertAdjacentHTML('beforeend', SALON_MODALS_HTML);
       }
@@ -290,6 +329,8 @@ export const SalonModule = {
     window.renderPOSProducts = renderPOSProducts;
     window.addToCart = addToCart;
     window.updateCartQty = updateCartQty;
+    window.updateCartItemStylist = updateCartItemStylist;
+    window.updateCartItemWasher = updateCartItemWasher;
     window.removeFromCart = removeFromCart;
     window.clearCart = clearCart;
     window.updateUnpaidDisplay = updateUnpaidDisplay;
@@ -298,15 +339,15 @@ export const SalonModule = {
     window.setOrderDateFilter = setOrderDateFilter;
     window.renderOrders = renderOrders;
 
-    window.renderCustomersList = renderCustomersList;
-    window.showCustomerProfile = showCustomerProfile;
-    window.closeCustomerProfile = closeCustomerProfile;
-    window.setPaymentType = setPaymentType;
-    window.recordPayment = recordPayment;
-    window.editCustomer = editCustomer;
-    window.closeEditCustomerModal = closeEditCustomerModal;
-    window.saveEditedCustomer = saveEditedCustomer;
-    window.deleteCustomer = deleteCustomer;
+    window.openStaffModal = openStaffModal;
+    window.closeStaffModal = closeStaffModal;
+    window.toggleStaffCommissionFields = toggleStaffCommissionFields;
+    window.saveStaffMember = saveStaffMember;
+    window.deleteStaffMember = deleteStaffMember;
+    window.renderStaffList = renderStaffList;
+    window.showStaffProfile = showStaffProfile;
+    window.closeStaffProfile = closeStaffProfile;
+    window.setStaffProfilePeriod = setStaffProfilePeriod;
 
     window.addExpense = addExpense;
     window.setExpenseDateFilter = setExpenseDateFilter;
@@ -321,7 +362,7 @@ export const SalonModule = {
 
     window.slServiceSearch = () => { servicePage = 1; renderSalonServiceList(); };
     window.slOrdersSearch = () => { ordersPage = 1; renderOrders(); };
-    window.slCustomersSearch = () => { customersPage = 1; renderCustomersList(); };
+    window.slStaffSearch = () => { staffPage = 1; renderStaffList(); };
     window.slExpensesSearch = () => { expensesPage = 1; renderExpenses(); };
 
     const today = todayStr();
@@ -340,9 +381,9 @@ export const SalonModule = {
 
   onPageChange: (panelId) => {
     if (panelId === 'panel1') renderSalonServiceList();
-    if (panelId === 'panel2') renderPOSProducts();
+    if (panelId === 'panel2') { renderPOSProducts(); renderCart(); }
     if (panelId === 'panel3') renderOrders();
-    if (panelId === 'panelCustomers') renderCustomersList();
+    if (panelId === 'panelStaff') renderStaffList();
     if (panelId === 'panel4') renderExpenses();
     if (panelId === 'panel6') renderReports();
     if (panelId === 'panelMobileHome') updateMobileHome();
@@ -353,29 +394,28 @@ export const SalonModule = {
     if (unsubServices) unsubServices();
     if (unsubSales) unsubSales();
     if (unsubExpenses) unsubExpenses();
-    if (unsubPayments) unsubPayments();
-    if (unsubCustomers) unsubCustomers();
-    unsubBranches = unsubServices = unsubSales = unsubExpenses = unsubPayments = unsubCustomers = null;
+    if (unsubStaff) unsubStaff();
+    unsubBranches = unsubServices = unsubSales = unsubExpenses = unsubStaff = null;
 
     document.getElementById(SERVICE_MODAL_ID)?.remove();
-    document.getElementById(PROFILE_MODAL_ID)?.remove();
-    document.getElementById(EDIT_CUSTOMER_MODAL_ID)?.remove();
+    document.getElementById(STAFF_MODAL_ID)?.remove();
+    document.getElementById(STAFF_PROFILE_MODAL_ID)?.remove();
 
-    allBranches = []; allServices = []; allSales = []; allExpenses = []; allPayments = []; allCustomers = []; cart = [];
-    editingServiceId = null; editingCustomerName = null; currentCustomerName = null;
-    servicePage = 1; ordersPage = 1; customersPage = 1; expensesPage = 1;
+    allBranches = []; allServices = []; allSales = []; allExpenses = []; allStaff = []; cart = [];
+    editingServiceId = null; editingStaffId = null; currentStaffId = null;
+    servicePage = 1; ordersPage = 1; staffPage = 1; expensesPage = 1;
     openCategories = new Set(); orderDateFilter = 'recent'; expenseDateFilter = 'recent'; reportType = 'daily';
 
     const fnNames = [
       'openSalonServiceModal', 'closeSalonServiceModal', 'saveSalonService', 'deleteSalonService',
       'toggleCategory', 'renderSalonServiceList', 'renderPOSProducts', 'addToCart', 'updateCartQty',
-      'removeFromCart', 'clearCart', 'updateUnpaidDisplay', 'completeOrder', 'setOrderDateFilter',
-      'renderOrders', 'renderCustomersList', 'showCustomerProfile', 'closeCustomerProfile',
-      'setPaymentType', 'recordPayment', 'editCustomer', 'closeEditCustomerModal',
-      'saveEditedCustomer', 'deleteCustomer', 'addExpense', 'setExpenseDateFilter',
-      'renderExpenses', 'deleteExpense', 'setReportType', 'renderReports', 'saveSettings',
-      'addBranch', 'deleteBranch', 'slServiceSearch', 'slOrdersSearch', 'slCustomersSearch',
-      'slExpensesSearch'
+      'updateCartItemStylist', 'updateCartItemWasher', 'removeFromCart', 'clearCart',
+      'updateUnpaidDisplay', 'completeOrder', 'setOrderDateFilter', 'renderOrders',
+      'openStaffModal', 'closeStaffModal', 'toggleStaffCommissionFields', 'saveStaffMember',
+      'deleteStaffMember', 'renderStaffList', 'showStaffProfile', 'closeStaffProfile',
+      'setStaffProfilePeriod', 'addExpense', 'setExpenseDateFilter', 'renderExpenses',
+      'deleteExpense', 'setReportType', 'renderReports', 'saveSettings', 'addBranch',
+      'deleteBranch', 'slServiceSearch', 'slOrdersSearch', 'slStaffSearch', 'slExpensesSearch'
     ];
     fnNames.forEach(fn => delete window[fn]);
   }
@@ -393,6 +433,14 @@ async function loadAllData(appState) {
     renderBranchSettings();
     updateBranchDropdowns();
   });
+  unsubStaff = onSnapshot(query(collection(db, 'staff'), where('tenantId', '==', tenantId)), snap => {
+    allStaff = []; snap.forEach(d => allStaff.push({ id: d.id, ...d.data() }));
+    allStaff.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    updateServiceStaffDropdown();
+    renderCart();
+    renderStaffList();
+    renderReports();
+  });
   unsubServices = onSnapshot(query(collection(db, 'products'), where('tenantId', '==', tenantId)), snap => {
     allServices = []; snap.forEach(d => allServices.push({ id: d.id, ...d.data() }));
     allServices.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
@@ -401,19 +449,11 @@ async function loadAllData(appState) {
   unsubSales = onSnapshot(query(collection(db, 'sales'), where('tenantId', '==', tenantId)), snap => {
     allSales = []; snap.forEach(d => allSales.push({ id: d.id, ...d.data() }));
     allSales.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-    renderOrders(); renderCustomersList(); renderReports(); updateMobileHome();
+    renderOrders(); renderStaffList(); renderReports(); updateMobileHome();
   });
   unsubExpenses = onSnapshot(query(collection(db, 'expenses'), where('tenantId', '==', tenantId)), snap => {
     allExpenses = []; snap.forEach(d => allExpenses.push({ id: d.id, ...d.data() }));
     renderExpenses(); renderReports(); updateMobileHome();
-  });
-  unsubPayments = onSnapshot(query(collection(db, 'payments'), where('tenantId', '==', tenantId)), snap => {
-    allPayments = []; snap.forEach(d => allPayments.push({ id: d.id, ...d.data() }));
-    renderReports(); updateMobileHome();
-  });
-  unsubCustomers = onSnapshot(query(collection(db, 'customers'), where('tenantId', '==', tenantId)), snap => {
-    allCustomers = []; snap.forEach(d => allCustomers.push({ id: d.id, ...d.data() }));
-    renderCustomersList(); updateCustomerDatalist();
   });
 }
 
@@ -422,9 +462,7 @@ async function loadAllData(appState) {
 // ═══════════════════════════════════════════
 function updateMobileHome() {
   const today = todayStr();
-  const orderSales = allSales.filter(s => s.date === today).reduce((s, o) => s + (o.paidAmount || 0), 0);
-  const extraPayments = allPayments.filter(p => p.date === today).reduce((s, p) => s + (p.amount || 0), 0);
-  const todaySales = orderSales + extraPayments;
+  const todaySales = allSales.filter(s => s.date === today).reduce((s, o) => s + (o.paidAmount || 0), 0);
   const todayExpenses = allExpenses.filter(e => e.date === today).reduce((s, e) => s + (e.amount || 0), 0);
   const todayProfit = todaySales - todayExpenses;
   const el1 = document.getElementById('mobTodaySales'); if (el1) el1.textContent = money(todaySales);
@@ -432,9 +470,13 @@ function updateMobileHome() {
   const el3 = document.getElementById('mobTodayProfit'); if (el3) el3.textContent = money(todayProfit);
 }
 
-function updateCustomerDatalist() {
-  const dl = document.getElementById('customerList');
-  if (dl) dl.innerHTML = allCustomers.map(c => `<option value="${esc(c.name)}">`).join('');
+function updateServiceStaffDropdown() {
+  const sel = document.getElementById('salonSvcStylist');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">-- No Default --</option>` +
+    allStaff.map(st => `<option value="${esc(st.name)}">${esc(st.name)}${st.role ? ` (${esc(st.role)})` : ''}</option>`).join('');
+  if (cur) sel.value = cur;
 }
 
 function updateSalonCategories() {
@@ -462,14 +504,14 @@ function renderBranchSettings() {
 function updateBranchDropdowns() {
   const hasBranches = state.plan === 'pro' && allBranches.length > 0;
   const options = allBranches.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join('');
-  const sections = ['posBranchSection', 'salonSvcBranchSection', 'expBranchSection', 'reportBranchSection', 'orderBranchFilter', 'customerBranchFilter'];
+  const sections = ['posBranchSection', 'salonSvcBranchSection', 'staffBranchSection', 'expBranchSection', 'reportBranchSection', 'orderBranchFilter', 'staffBranchFilter'];
   sections.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = hasBranches ? 'block' : 'none'; });
-  const selects = ['orderBranch', 'salonSvcBranch', 'expBranch', 'reportBranch', 'orderBranchFilter', 'customerBranchFilter'];
+  const selects = ['orderBranch', 'salonSvcBranch', 'staffBranch', 'expBranch', 'reportBranch', 'orderBranchFilter', 'staffBranchFilter'];
   selects.forEach(id => {
     const el = document.getElementById(id);
     if (el && hasBranches) {
       const currentVal = el.value;
-      const isAllOption = id === 'reportBranch' || id === 'orderBranchFilter' || id === 'customerBranchFilter';
+      const isAllOption = id === 'reportBranch' || id === 'orderBranchFilter' || id === 'staffBranchFilter';
       el.innerHTML = (isAllOption ? '<option value="all">📊 All Branches</option>' : '') + options;
       if (currentVal) el.value = currentVal;
     }
@@ -500,6 +542,7 @@ async function deleteBranch(id, name) {
 function openSalonServiceModal(id = null) {
   editingServiceId = id;
   updateSalonCategories();
+  updateServiceStaffDropdown();
   if (id) {
     const s = allServices.find(x => x.id === id);
     if (!s) return;
@@ -600,7 +643,7 @@ function renderSalonServiceList() {
 }
 
 // ═══════════════════════════════════════════
-// 🛒 POS / SELL
+// 🛒 POS / SELL (PER-SERVICE STYLIST & WASHER)
 // ═══════════════════════════════════════════
 function renderPOSProducts() {
   const listEl = document.getElementById('sellProductList');
@@ -627,12 +670,17 @@ function renderPOSProducts() {
 function addToCart(id) {
   const s = allServices.find(x => x.id === id);
   if (!s) return;
-  if (s.stylist && document.getElementById('orderStylist') && !document.getElementById('orderStylist').value.trim()) {
-    document.getElementById('orderStylist').value = s.stylist;
-  }
-  const existing = cart.find(c => c.id === id);
-  if (existing) existing.qty++;
-  else cart.push({ id, name: s.name, price: s.price, qty: 1 });
+  const matchedStaff = s.stylist ? allStaff.find(st => st.name.toLowerCase() === s.stylist.toLowerCase()) : null;
+  cart.push({
+    id,
+    name: s.name,
+    price: s.price,
+    qty: 1,
+    stylistId: matchedStaff ? matchedStaff.id : '',
+    stylistName: matchedStaff ? matchedStaff.name : (s.stylist || ''),
+    washerId: '',
+    washerName: ''
+  });
   renderCart();
 }
 
@@ -642,6 +690,20 @@ function updateCartQty(i, delta) {
   if (newQty <= 0) { cart.splice(i, 1); renderCart(); return; }
   item.qty = newQty;
   renderCart();
+}
+
+function updateCartItemStylist(i, staffId) {
+  const item = cart[i]; if (!item) return;
+  const st = allStaff.find(x => x.id === staffId);
+  item.stylistId = st ? st.id : '';
+  item.stylistName = st ? st.name : '';
+}
+
+function updateCartItemWasher(i, staffId) {
+  const item = cart[i]; if (!item) return;
+  const st = allStaff.find(x => x.id === staffId);
+  item.washerId = st ? st.id : '';
+  item.washerName = st ? st.name : '';
 }
 
 function removeFromCart(i) { cart.splice(i, 1); renderCart(); }
@@ -655,49 +717,121 @@ function renderCart() {
     updateUnpaidDisplay();
     return;
   }
+
   let total = 0;
   el.innerHTML = cart.map((c, i) => {
     total += c.price * c.qty;
-    return `<div class="cart-item"><div class="ci-info"><div class="ci-name">${esc(c.name)}</div><div class="ci-price">${money(c.price)}</div></div><div class="ci-qty"><button onclick="window.updateCartQty(${i}, -1)">−</button><span>${c.qty}</span><button onclick="window.updateCartQty(${i}, 1)">+</button></div><div class="ci-total">${money(c.price * c.qty)}</div><div class="ci-del" onclick="window.removeFromCart(${i})">✕</div></div>`;
+    const stylistOpts = `<option value="">-- ሰሪ (Stylist) --</option>` +
+      allStaff.map(st => `<option value="${esc(st.id)}" ${c.stylistId === st.id ? 'selected' : ''}>${esc(st.name)}${st.role ? ` (${esc(st.role)})` : ''}</option>`).join('');
+    const washerOpts = `<option value="">-- አጣቢ የለም (No Washer) --</option>` +
+      allStaff.map(st => `<option value="${esc(st.id)}" ${c.washerId === st.id ? 'selected' : ''}>${esc(st.name)}${st.role ? ` (${esc(st.role)})` : ''}</option>`).join('');
+
+    return `
+      <div class="cart-item" style="flex-direction:column; align-items:stretch; gap:8px; padding:10px; border-bottom:1px solid var(--border);">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <div class="ci-info"><div class="ci-name">${esc(c.name)}</div><div class="ci-price">${money(c.price)}</div></div>
+          <div class="ci-qty"><button onclick="window.updateCartQty(${i}, -1)">−</button><span>${c.qty}</span><button onclick="window.updateCartQty(${i}, 1)">+</button></div>
+          <div class="ci-total">${money(c.price * c.qty)}</div>
+          <div class="ci-del" onclick="window.removeFromCart(${i})">✕</div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+          <div>
+            <div style="font-size:10px; font-weight:700; color:var(--text-muted); margin-bottom:2px;">👨‍🎨 ዋና ሰራተኛ (Stylist)</div>
+            <select onchange="window.updateCartItemStylist(${i}, this.value)" style="padding:6px 8px; font-size:12px; margin:0;">${stylistOpts}</select>
+          </div>
+          <div>
+            <div style="font-size:10px; font-weight:700; color:var(--text-muted); margin-bottom:2px;">🧴 ያጠበ ሰራተኛ (Washer)</div>
+            <select onchange="window.updateCartItemWasher(${i}, this.value)" style="padding:6px 8px; font-size:12px; margin:0;">${washerOpts}</select>
+          </div>
+        </div>
+      </div>
+    `;
   }).join('');
+
   document.getElementById('cartTotal').textContent = money(total) + ' ETB';
   updateUnpaidDisplay();
 }
 
 function updateUnpaidDisplay() {
   const total = cart.reduce((s, c) => s + (c.price * c.qty), 0);
-  const paid = parseFloat(document.getElementById('orderPaid')?.value) || 0;
+  const paidRaw = document.getElementById('orderPaid')?.value;
+  const paid = (paidRaw === '' || paidRaw === null || paidRaw === undefined) ? total : (parseFloat(paidRaw) || 0);
   const unpaid = Math.max(0, total - paid);
   const el = document.getElementById('unpaidDisplay');
   if (el) el.textContent = `📝 Unpaid: ${money(unpaid)} ETB`;
 }
 
 async function completeOrder() {
-  const customer = document.getElementById('orderCustomer').value.trim();
+  const customer = document.getElementById('orderCustomer').value.trim() || 'Walk-in';
   const phone = document.getElementById('orderPhone').value.trim();
-  const stylist = document.getElementById('orderStylist')?.value.trim() || '';
   const orderDate = document.getElementById('orderDate').value;
-  const paid = parseFloat(document.getElementById('orderPaid').value) || 0;
+  const total = cart.reduce((s, c) => s + (c.price * c.qty), 0);
+  const paidRaw = document.getElementById('orderPaid').value;
+  const paid = (paidRaw === '' || paidRaw === null) ? total : (parseFloat(paidRaw) || 0);
   const paymentType = document.getElementById('orderPaymentType').value;
   const branch = state.plan === 'pro' ? (document.getElementById('orderBranch')?.value || 'Main') : 'Main';
 
-  if (!customer) return showToast('የደንበኛ ስም ያስፈልጋል', 'error');
   if (!orderDate) return showToast('ቀን ያስፈልጋል', 'error');
   if (cart.length === 0) return showToast('Cart ባዶ ነው', 'error');
-  const total = cart.reduce((s, c) => s + (c.price * c.qty), 0);
   if (paid > total) return showToast('የተከፈለው ከጠቅላላ መብለጥ አይችልም', 'error');
 
+  if (allStaff.length > 0 && cart.some(c => !c.stylistId && !c.stylistName)) {
+    return showToast('እባክዎ ለእያንዳንዱ አገልግሎት ዋና ሰራተኛ (Stylist) ይምረጡ', 'error');
+  }
+
   try {
-    if (!allCustomers.find(c => c.name === customer)) {
-      await setDoc(doc(db, 'customers', state.tenantId + '_' + customer), { name: customer, phone, tenantId: state.tenantId, createdAt: serverTimestamp() }, { merge: true });
-    }
-    const items = cart.map(c => ({ id: c.id, name: c.name, price: c.price, qty: c.qty, total: c.price * c.qty }));
-    await addDoc(collection(db, 'sales'), { tenantId: state.tenantId, customer, customerPhone: phone, stylist, date: orderDate, items, total, paidAmount: paid, unpaidAmount: total - paid, paymentType, branch, status: 'completed', createdAt: serverTimestamp() });
+    const items = cart.map(c => {
+      const lineTotal = c.price * c.qty;
+      const stylistObj = allStaff.find(s => s.id === c.stylistId || s.name === c.stylistName);
+      const washerObj = allStaff.find(s => s.id === c.washerId || s.name === c.washerName);
+
+      const stylistPct = (stylistObj && stylistObj.hasCommission) ? (parseFloat(stylistObj.serviceCommissionPct) || 0) : 0;
+      const washerPct = (washerObj && washerObj.hasCommission) ? (parseFloat(washerObj.washCommissionPct) || 0) : 0;
+
+      const stylistCommission = Math.round(lineTotal * (stylistPct / 100) * 100) / 100;
+      const washerCommission = Math.round(lineTotal * (washerPct / 100) * 100) / 100;
+
+      return {
+        id: c.id,
+        name: c.name,
+        price: c.price,
+        qty: c.qty,
+        total: lineTotal,
+        stylistId: stylistObj?.id || c.stylistId || '',
+        stylistName: stylistObj?.name || c.stylistName || '',
+        stylistCommissionPct: stylistPct,
+        stylistCommission,
+        washerId: washerObj?.id || c.washerId || '',
+        washerName: washerObj?.name || c.washerName || '',
+        washerCommissionPct: washerPct,
+        washerCommission
+      };
+    });
+
+    const totalCommission = items.reduce((s, it) => s + (it.stylistCommission || 0) + (it.washerCommission || 0), 0);
+    const staffSummary = [...new Set(items.flatMap(it => [it.stylistName, it.washerName]).filter(Boolean))].join(', ');
+
+    await addDoc(collection(db, 'sales'), {
+      tenantId: state.tenantId,
+      customer,
+      customerPhone: phone,
+      stylist: staffSummary,
+      date: orderDate,
+      items,
+      total,
+      paidAmount: paid,
+      unpaidAmount: total - paid,
+      totalCommission,
+      paymentType,
+      branch,
+      status: 'completed',
+      createdAt: serverTimestamp()
+    });
+
     showToast('✅ ሽያጭ ተመዝግቧል');
     cart = []; renderCart();
     document.getElementById('orderCustomer').value = '';
     document.getElementById('orderPhone').value = '';
-    if (document.getElementById('orderStylist')) document.getElementById('orderStylist').value = '';
     document.getElementById('orderPaid').value = '';
     document.getElementById('orderDate').value = todayStr();
     document.getElementById('orderPaymentType').value = 'cash';
@@ -741,10 +875,10 @@ function renderOrders() {
     if (m) filtered = filtered.filter(o => (o.date || '').startsWith(m));
   }
   if (search) {
-    filtered = filtered.filter(o =>
-      (o.customer || '').toLowerCase().includes(search) ||
-      (o.stylist || '').toLowerCase().includes(search)
-    );
+    filtered = filtered.filter(o => {
+      const itemsText = (o.items || []).map(i => `${i.name} ${i.stylistName || ''} ${i.washerName || ''}`).join(' ');
+      return `${o.customer || ''} ${o.stylist || ''} ${itemsText}`.toLowerCase().includes(search);
+    });
   }
 
   if (filtered.length === 0) {
@@ -759,16 +893,32 @@ function renderOrders() {
   const paginated = filtered.slice(start, start + ordersPerPage);
 
   el.innerHTML = paginated.map(o => {
-    const itemsList = (o.items || []).map(i => `${esc(i.name)} × ${i.qty} = ${money(i.total)} ETB`).join('<br>');
+    const itemsList = (o.items || []).map(i => {
+      const stInfo = i.stylistName ? ` • 👨‍🎨 ${esc(i.stylistName)}${i.stylistCommission > 0 ? ` (${money(i.stylistCommission)})` : ''}` : '';
+      const wsInfo = i.washerName ? ` • 🧴 ${esc(i.washerName)}${i.washerCommission > 0 ? ` (${money(i.washerCommission)})` : ''}` : '';
+      return `${esc(i.name)} × ${i.qty} = ${money(i.total)} ETB${stInfo}${wsInfo}`;
+    }).join('<br>');
     const unpaid = (o.unpaidAmount || 0);
     return `<div class="order-card" style="border-left: 4px solid var(--primary);">
       <div class="order-card-header">
-        <div><div class="order-card-customer">👤 ${esc(o.customer || '-')}</div><div class="order-card-phone">📞 ${esc(o.customerPhone || '-')}${o.stylist ? ` • 👨‍🎨 ${esc(o.stylist)}` : ''}</div>${o.branch ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">🏢 ${esc(o.branch)}</div>` : ''}</div>
+        <div>
+          <div class="order-card-customer">👤 ${esc(o.customer || 'Walk-in')}</div>
+          <div class="order-card-phone">${o.customerPhone ? `📞 ${esc(o.customerPhone)} • ` : ''}${o.stylist ? `👨‍🎨 ${esc(o.stylist)}` : ''}</div>
+          ${o.branch ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">🏢 ${esc(o.branch)}</div>` : ''}
+        </div>
         <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;"><div class="order-card-pickup">📅 ${esc(o.date || '-')}</div></div>
       </div>
       <div class="order-card-items">${itemsList}</div>
       <div class="order-card-footer">
-        <div><span class="order-card-total">Total: ${money(o.total)} ETB</span><div style="margin-top:4px;"><span class="order-card-paid">✅ Paid: ${money(o.paidAmount || 0)}</span><span style="font-size:11px; color:var(--text-muted); margin-left:8px;">${o.paymentType === 'transfer' ? '🏦 Transfer' : '💵 Cash'}</span>${unpaid > 0.01 ? `<br><span class="order-card-unpaid">⚠️ Unpaid: ${money(unpaid)}</span>` : ''}</div></div>
+        <div>
+          <span class="order-card-total">Total: ${money(o.total)} ETB</span>
+          <div style="margin-top:4px;">
+            <span class="order-card-paid">✅ Paid: ${money(o.paidAmount || 0)}</span>
+            <span style="font-size:11px; color:var(--text-muted); margin-left:8px;">${o.paymentType === 'transfer' ? '🏦 Transfer' : '💵 Cash'}</span>
+            ${(o.totalCommission || 0) > 0 ? `<span style="font-size:11px; color:var(--warning); font-weight:700; margin-left:8px;">🤝 Comm: ${money(o.totalCommission)}</span>` : ''}
+            ${unpaid > 0.01 ? `<br><span class="order-card-unpaid">⚠️ Unpaid: ${money(unpaid)}</span>` : ''}
+          </div>
+        </div>
       </div>
     </div>`;
   }).join('');
@@ -777,157 +927,306 @@ function renderOrders() {
 }
 
 // ═══════════════════════════════════════════
-// 👥 CUSTOMERS
+// 👨‍🎨 STAFF & COMMISSION MANAGEMENT
 // ═══════════════════════════════════════════
-function getCustomerStats(name) {
-  const sales = allSales.filter(s => s.customer === name);
-  const totalPaid = sales.reduce((s, x) => s + (x.paidAmount || 0), 0);
-  const totalDebt = sales.reduce((s, x) => s + (x.unpaidAmount || 0), 0);
-  return { sales, totalPaid, totalDebt, orderCount: sales.length };
-}
-
-function renderCustomersList() {
-  const el = document.getElementById('customersListContainer');
-  if (!el) return;
-  const search = (document.getElementById('searchCustomers')?.value || '').toLowerCase();
-  const branchFilter = state.plan === 'pro' ? (document.getElementById('customerBranchFilter')?.value || 'all') : 'all';
-  const map = {};
-  allCustomers.forEach(c => { map[c.name] = { name: c.name, phone: c.phone || '', id: c.id }; });
-  allSales.forEach(s => { if (!s.customer) return; if (!map[s.customer]) map[s.customer] = { name: s.customer, phone: s.customerPhone || '', id: null }; });
-  let list = Object.values(map);
-  if (branchFilter !== 'all') { list = list.filter(c => allSales.some(s => s.customer === c.name && s.branch === branchFilter)); }
-  if (search) list = list.filter(c => c.name.toLowerCase().includes(search));
-  if (list.length === 0) { el.innerHTML = '<div style="text-align:center; padding:40px; color:var(--text-muted);">👥 ምንም ደንበኛ የለም</div>'; return; }
-
-  list.sort((a, b) => getCustomerStats(b.name).totalDebt - getCustomerStats(a.name).totalDebt);
-  const totalPages = Math.ceil(list.length / customersPerPage);
-  if (customersPage > totalPages) customersPage = totalPages;
-  const start = (customersPage - 1) * customersPerPage;
-  const paginated = list.slice(start, start + customersPerPage);
-
-  el.innerHTML = paginated.map(c => {
-    const stats = getCustomerStats(c.name);
-    return `<div class="customer-card" onclick="window.showCustomerProfile('${escJs(c.name)}')"><div class="customer-row"><div class="customer-info"><div class="customer-name">👤 ${esc(c.name)}</div><div class="customer-meta">📞 ${esc(c.phone || '-')} | ✂️ ${stats.orderCount} visits | 💰 ${money(stats.totalPaid)} paid</div></div>${stats.totalDebt > 0.01 ? `<div class="customer-debt-badge">⚠️ ${money(stats.totalDebt)}</div>` : '<div style="color:var(--success); font-size:20px;">✓</div>'}</div></div>`;
-  }).join('');
-
-  renderPagination('customersPagination', list.length, customersPage, customersPerPage, (p) => { customersPage = p; renderCustomersList(); }, (pp) => { customersPerPage = pp; customersPage = 1; renderCustomersList(); });
-}
-
-function showCustomerProfile(name) {
-  currentCustomerName = name;
-  const stats = getCustomerStats(name);
-  const custData = allCustomers.find(c => c.name === name) || {};
-  const ordersHtml = stats.sales.length === 0
-    ? '<p style="text-align:center; color:var(--text-muted); padding:20px;">ምንም ታሪክ የለም</p>'
-    : [...stats.sales].sort((a, b) => new Date(b.date) - new Date(a.date)).map(o => {
-      const unpaid = (o.unpaidAmount || 0);
-      return `<div class="history-item"><div class="history-row"><span class="history-date">📅 ${esc(o.date)}</span><span class="history-amount" style="color:var(--primary);">${money(o.total)} ETB</span></div><div class="history-items">${(o.items || []).map(i => `${esc(i.name)} × ${i.qty}`).join(' • ')}${o.stylist ? ` • 👨‍🎨 ${esc(o.stylist)}` : ''}</div><div class="history-badge"><span style="color:var(--success); font-weight:600;">✅ Paid: ${money(o.paidAmount || 0)}</span>${unpaid > 0.01 ? ` | <span style="color:var(--danger); font-weight:600;">⚠️ Debt: ${money(unpaid)}</span>` : ''}</div></div>`;
-    }).join('');
-
-  const bodyEl = document.getElementById('customerProfileBody');
-  if (bodyEl) {
-    bodyEl.innerHTML = `
-      <div class="profile-header"><div class="profile-avatar">👤</div><div class="profile-name">${esc(name)}</div><div class="profile-phone">📞 ${esc(custData.phone || '-')}</div></div>
-      <div class="profile-stats"><div class="profile-stat"><div class="label">Visits</div><div class="value">${stats.orderCount}</div></div><div class="profile-stat paid"><div class="label">Paid</div><div class="value">${money(stats.totalPaid)}</div></div><div class="profile-stat debt"><div class="label">Debt</div><div class="value">${money(stats.totalDebt)}</div></div></div>
-      ${stats.totalDebt > 0.01 ? `
-        <div class="payment-form">
-          <h4>💰 Record Payment</h4>
-          <label class="field-label" style="margin-top:0;">💳 Payment Type</label>
-          <div class="payment-type-selector"><button type="button" class="payment-type-btn active" id="payTypeCash" onclick="window.setPaymentType('cash')">💵 Cash</button><button type="button" class="payment-type-btn" id="payTypeTransfer" onclick="window.setPaymentType('transfer')">🏦 Transfer</button></div>
-          <input type="hidden" id="paymentType" value="cash">
-          <label class="field-label">Amount (ETB) *</label>
-          <input type="number" id="paymentAmount" placeholder="0.00" step="any" max="${stats.totalDebt}">
-          <label class="field-label">Date</label>
-          <input type="date" id="paymentDate" value="${todayStr()}">
-          <button class="btn btn-success" onclick="window.recordPayment('${escJs(name)}')" style="margin-top:12px;">💾 Record Payment</button>
-        </div>
-      ` : ''}
-      <div class="history-section"><h4>📜 Service History</h4>${ordersHtml}</div>
-      <div style="display:flex; gap:8px; margin-top:16px;"><button class="btn btn-outline" onclick="window.editCustomer('${escJs(name)}')" style="margin-top:0;">✏️ Edit</button><button class="btn btn-danger" onclick="window.deleteCustomer('${escJs(name)}')" style="margin-top:0;">🗑️ Delete</button></div>
-    `;
-  }
-  document.getElementById(PROFILE_MODAL_ID)?.classList.add('open');
-}
-
-function closeCustomerProfile() {
-  document.getElementById(PROFILE_MODAL_ID)?.classList.remove('open');
-  currentCustomerName = null;
-}
-
-function setPaymentType(type) {
-  document.getElementById('paymentType').value = type;
-  document.getElementById('payTypeCash').classList.toggle('active', type === 'cash');
-  document.getElementById('payTypeTransfer').classList.toggle('active', type === 'transfer');
-}
-
-function recordPayment(name) {
-  const amount = parseFloat(document.getElementById('paymentAmount').value);
-  const date = document.getElementById('paymentDate').value;
-  const paymentType = document.getElementById('paymentType').value;
-  if (isNaN(amount) || amount <= 0) return showToast('ትክክል ያለው ዋጋ ያስፈልጋል', 'error');
-  if (!date) return showToast('ቀን ያስፈልጋል', 'error');
-  const stats = getCustomerStats(name);
-  if (amount > stats.totalDebt) return showToast('ከዕዳ መጠን መብለጥ አይችልም', 'error');
-
-  (async () => {
-    try {
-      let remaining = amount;
-      const unpaidOrders = [...stats.sales].filter(o => (o.unpaidAmount || 0) > 0.01).sort((a, b) => new Date(a.date) - new Date(b.date));
-      for (const order of unpaidOrders) {
-        if (remaining <= 0) break;
-        const toPay = Math.min(remaining, order.unpaidAmount);
-        await updateDoc(doc(db, 'sales', order.id), { paidAmount: (order.paidAmount || 0) + toPay, unpaidAmount: order.unpaidAmount - toPay });
-        remaining -= toPay;
-      }
-      await addDoc(collection(db, 'payments'), { tenantId: state.tenantId, customer: name, amount, date, paymentType, createdAt: serverTimestamp() });
-      showToast(`✅ ${money(amount)} ETB ተከፍሏል`);
-      closeCustomerProfile();
-      setTimeout(() => showCustomerProfile(name), 300);
-    } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
-  })();
-}
-
-function editCustomer(name) {
-  const cust = allCustomers.find(c => c.name === name) || { name, phone: '' };
-  editingCustomerName = name;
-  document.getElementById('editCustName').value = cust.name;
-  document.getElementById('editCustPhone').value = cust.phone || '';
-  closeCustomerProfile();
-  document.getElementById(EDIT_CUSTOMER_MODAL_ID)?.classList.add('open');
-}
-
-function closeEditCustomerModal() {
-  document.getElementById(EDIT_CUSTOMER_MODAL_ID)?.classList.remove('open');
-  editingCustomerName = null;
-}
-
-async function saveEditedCustomer() {
-  const name = document.getElementById('editCustName').value.trim();
-  const phone = document.getElementById('editCustPhone').value.trim();
-  if (!name) return showToast('ስም ያስፈልጋል', 'error');
-  try {
-    if (editingCustomerName) {
-      await setDoc(doc(db, 'customers', state.tenantId + '_' + name), { name, phone, tenantId: state.tenantId, updatedAt: serverTimestamp() }, { merge: true });
-      if (editingCustomerName !== name) {
-        const orders = allSales.filter(s => s.customer === editingCustomerName);
-        for (const o of orders) await updateDoc(doc(db, 'sales', o.id), { customer: name, customerPhone: phone });
-      } else {
-        const orders = allSales.filter(s => s.customer === name);
-        for (const o of orders) if (o.customerPhone !== phone) await updateDoc(doc(db, 'sales', o.id), { customerPhone: phone });
-      }
+function openStaffModal(id = null) {
+  editingStaffId = id;
+  if (id) {
+    const st = allStaff.find(x => x.id === id);
+    if (!st) return;
+    document.getElementById('salonStaffModalTitle').textContent = '✏️ Edit Staff Member';
+    document.getElementById('staffNameInput').value = st.name || '';
+    document.getElementById('staffPhoneInput').value = st.phone || '';
+    document.getElementById('staffRoleInput').value = st.role || '';
+    document.getElementById('staffHasCommission').value = st.hasCommission ? 'yes' : 'no';
+    document.getElementById('staffServicePct').value = st.serviceCommissionPct ?? 0;
+    document.getElementById('staffWashPct').value = st.washCommissionPct ?? 0;
+    if (state.plan === 'pro' && st.branch && document.getElementById('staffBranch')) {
+      document.getElementById('staffBranch').value = st.branch;
     }
-    showToast('✅ ተሻሽሏል');
-    closeEditCustomerModal();
+    document.getElementById('saveStaffBtn').textContent = '💾 Update Staff';
+  } else {
+    document.getElementById('salonStaffModalTitle').textContent = '➕ Add Staff Member';
+    document.getElementById('staffNameInput').value = '';
+    document.getElementById('staffPhoneInput').value = '';
+    document.getElementById('staffRoleInput').value = '';
+    document.getElementById('staffHasCommission').value = 'yes';
+    document.getElementById('staffServicePct').value = '0';
+    document.getElementById('staffWashPct').value = '0';
+    document.getElementById('saveStaffBtn').textContent = '💾 Save Staff';
+  }
+  toggleStaffCommissionFields();
+  document.getElementById(STAFF_MODAL_ID)?.classList.add('open');
+}
+
+function closeStaffModal() {
+  document.getElementById(STAFF_MODAL_ID)?.classList.remove('open');
+  editingStaffId = null;
+}
+
+function toggleStaffCommissionFields() {
+  const hasComm = document.getElementById('staffHasCommission')?.value === 'yes';
+  const box = document.getElementById('staffCommissionFields');
+  if (box) box.style.display = hasComm ? 'block' : 'none';
+}
+
+async function saveStaffMember() {
+  const name = document.getElementById('staffNameInput').value.trim();
+  const phone = document.getElementById('staffPhoneInput').value.trim();
+  const role = document.getElementById('staffRoleInput').value.trim() || 'Stylist';
+  const hasCommission = document.getElementById('staffHasCommission').value === 'yes';
+  const serviceCommissionPct = hasCommission ? (parseFloat(document.getElementById('staffServicePct').value) || 0) : 0;
+  const washCommissionPct = hasCommission ? (parseFloat(document.getElementById('staffWashPct').value) || 0) : 0;
+  const branch = state.plan === 'pro' ? (document.getElementById('staffBranch')?.value || 'Main') : 'Main';
+
+  if (!name) return showToast('የሰራተኛ ስም ያስፈልጋል', 'error');
+  if (serviceCommissionPct < 0 || serviceCommissionPct > 100 || washCommissionPct < 0 || washCommissionPct > 100) {
+    return showToast('የኮሚሽን መቶኛ ከ 0 እስከ 100 መሆን አለበት', 'error');
+  }
+
+  try {
+    const payload = {
+      tenantId: state.tenantId,
+      name,
+      phone,
+      role,
+      hasCommission,
+      serviceCommissionPct,
+      washCommissionPct,
+      branch
+    };
+    if (editingStaffId) {
+      await updateDoc(doc(db, 'staff', editingStaffId), payload);
+      showToast('✅ የሰራተኛ መረጃ ተሻሽሏል');
+    } else {
+      await addDoc(collection(db, 'staff'), { ...payload, createdAt: serverTimestamp() });
+      showToast('✅ ሰራተኛ ተጨምሯል');
+    }
+    closeStaffModal();
   } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
 }
 
-async function deleteCustomer(name) {
-  if (!confirm(`"${name}" ን ማጥፋት? (Sales አይጠፉም)`)) return;
+async function deleteStaffMember(id, name) {
+  if (!confirm(`"${name}" ን ከሰራተኞች ዝርዝር ማጥፋት? (የቀድሞ የሽያጭ ታሪክ አይጠፋም)`)) return;
   try {
-    await deleteDoc(doc(db, 'customers', state.tenantId + '_' + name));
+    await deleteDoc(doc(db, 'staff', id));
     showToast('✅ ተጠፍቷል');
-    closeCustomerProfile();
-  } catch (e) { showToast('❌ ስህተት', 'error'); }
+    closeStaffProfile();
+  } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
+}
+
+function getStaffStats(staffObj, period = 'month') {
+  const today = todayStr();
+  const month = thisMonthStr();
+
+  const periodSales = allSales.filter(s => {
+    if (period === 'today') return s.date === today;
+    if (period === 'month') return (s.date || '').startsWith(month);
+    return true;
+  });
+
+  let mainJobs = 0;
+  let washJobs = 0;
+  let mainRevenue = 0;
+  let washRevenue = 0;
+  let totalCommission = 0;
+  const logs = [];
+
+  periodSales.forEach(sale => {
+    (sale.items || []).forEach(item => {
+      const isStylist = (item.stylistId && item.stylistId === staffObj.id) ||
+        (!item.stylistId && item.stylistName && item.stylistName.toLowerCase() === staffObj.name.toLowerCase());
+      const isWasher = (item.washerId && item.washerId === staffObj.id) ||
+        (!item.washerId && item.washerName && item.washerName.toLowerCase() === staffObj.name.toLowerCase());
+
+      if (isStylist) {
+        const qty = Number(item.qty) || 1;
+        const amt = Number(item.total) || 0;
+        const comm = item.stylistCommission !== undefined
+          ? Number(item.stylistCommission)
+          : (staffObj.hasCommission ? Math.round(amt * ((staffObj.serviceCommissionPct || 0) / 100) * 100) / 100 : 0);
+
+        mainJobs += qty;
+        mainRevenue += amt;
+        totalCommission += comm;
+        logs.push({
+          date: sale.date,
+          serviceName: item.name,
+          qty,
+          roleDone: '✂️ Stylist / Main',
+          amount: amt,
+          commission: comm,
+          customer: sale.customer || 'Walk-in'
+        });
+      }
+
+      if (isWasher) {
+        const qty = Number(item.qty) || 1;
+        const amt = Number(item.total) || 0;
+        const comm = item.washerCommission !== undefined
+          ? Number(item.washerCommission)
+          : (staffObj.hasCommission ? Math.round(amt * ((staffObj.washCommissionPct || 0) / 100) * 100) / 100 : 0);
+
+        washJobs += qty;
+        washRevenue += amt;
+        totalCommission += comm;
+        logs.push({
+          date: sale.date,
+          serviceName: item.name,
+          qty,
+          roleDone: '🧴 Washer / Assist',
+          amount: amt,
+          commission: comm,
+          customer: sale.customer || 'Walk-in'
+        });
+      }
+    });
+  });
+
+  return {
+    mainJobs,
+    washJobs,
+    totalJobs: mainJobs + washJobs,
+    mainRevenue,
+    washRevenue,
+    totalCommission,
+    logs: logs.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+  };
+}
+
+function renderStaffList() {
+  const el = document.getElementById('staffListContainer');
+  if (!el) return;
+  const search = (document.getElementById('searchStaff')?.value || '').toLowerCase();
+  const period = document.getElementById('staffPeriodFilter')?.value || 'month';
+  const branchFilter = state.plan === 'pro' ? (document.getElementById('staffBranchFilter')?.value || 'all') : 'all';
+
+  let list = [...allStaff];
+  if (branchFilter !== 'all') list = list.filter(st => (st.branch || 'Main') === branchFilter);
+  if (search) {
+    list = list.filter(st =>
+      (st.name || '').toLowerCase().includes(search) ||
+      (st.role || '').toLowerCase().includes(search) ||
+      (st.phone || '').toLowerCase().includes(search)
+    );
+  }
+
+  if (list.length === 0) {
+    el.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-muted);"><div style="font-size:44px; margin-bottom:10px;">👨‍🎨</div><div style="font-weight:700;">ምንም ሰራተኛ አልተመዘገበም</div><div style="font-size:12px; margin-top:4px;">"➕ Add Staff" የሚለውን ተጭነው ሰራተኞችን ይመዝግቡ</div></div>`;
+    renderPagination('staffPagination', 0, staffPage, staffPerPage, (p) => { staffPage = p; renderStaffList(); }, (pp) => { staffPerPage = pp; staffPage = 1; renderStaffList(); });
+    return;
+  }
+
+  const totalPages = Math.ceil(list.length / staffPerPage);
+  if (staffPage > totalPages) staffPage = totalPages;
+  const start = (staffPage - 1) * staffPerPage;
+  const paginated = list.slice(start, start + staffPerPage);
+
+  el.innerHTML = paginated.map(st => {
+    const stats = getStaffStats(st, period);
+    const contractBadge = st.hasCommission
+      ? `<span style="font-size:11px; background:rgba(245,158,11,0.14); color:var(--warning); padding:2px 8px; border-radius:8px; font-weight:700;">✂️ ${st.serviceCommissionPct || 0}% | 🧴 ${st.washCommissionPct || 0}%</span>`
+      : `<span style="font-size:11px; background:rgba(148,163,184,0.16); color:var(--text-muted); padding:2px 8px; border-radius:8px; font-weight:700;">Fixed / No Comm</span>`;
+
+    return `
+      <div class="customer-card" onclick="window.showStaffProfile('${st.id}')" style="cursor:pointer;">
+        <div class="customer-row">
+          <div class="customer-info">
+            <div class="customer-name">👨‍🎨 ${esc(st.name)} <small style="font-size:11.5px; color:var(--text-muted); font-weight:600;">(${esc(st.role || 'Staff')})</small></div>
+            <div class="customer-meta" style="margin-top:4px;">
+              ✂️ ${stats.mainJobs} main • 🧴 ${stats.washJobs} wash • 💰 ${money(stats.mainRevenue)} ETB
+            </div>
+            <div style="margin-top:6px;">${contractBadge}${st.branch && state.plan === 'pro' ? ` <span style="font-size:11px; color:var(--text-muted);">• 🏢 ${esc(st.branch)}</span>` : ''}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:11px; color:var(--text-muted); font-weight:700;">COMMISSION</div>
+            <div style="font-size:15px; font-weight:800; color:${st.hasCommission ? 'var(--success)' : 'var(--text-muted)'};">
+              ${st.hasCommission ? `${money(stats.totalCommission)} ETB` : '0.00 ETB'}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  renderPagination('staffPagination', list.length, staffPage, staffPerPage, (p) => { staffPage = p; renderStaffList(); }, (pp) => { staffPerPage = pp; staffPage = 1; renderStaffList(); });
+}
+
+function setStaffProfilePeriod(period) {
+  staffProfilePeriod = period;
+  if (currentStaffId) showStaffProfile(currentStaffId);
+}
+
+function showStaffProfile(staffId) {
+  currentStaffId = staffId;
+  const st = allStaff.find(x => x.id === staffId);
+  if (!st) return;
+
+  const stats = getStaffStats(st, staffProfilePeriod);
+  const logsHtml = stats.logs.length === 0
+    ? '<p style="text-align:center; color:var(--text-muted); padding:20px;">በዚህ ጊዜ ውስጥ የተመዘገበ ስራ የለም</p>'
+    : stats.logs.map(l => `
+      <div class="history-item">
+        <div class="history-row">
+          <span class="history-date">📅 ${esc(l.date)} • ${esc(l.roleDone)}</span>
+          <span class="history-amount" style="color:var(--primary);">${money(l.amount)} ETB</span>
+        </div>
+        <div class="history-items">${esc(l.serviceName)} × ${l.qty} (👤 ${esc(l.customer)})</div>
+        <div class="history-badge">
+          <span style="color:${st.hasCommission ? 'var(--success)' : 'var(--text-muted)'}; font-weight:700;">
+            🤝 Commission: ${money(l.commission)} ETB
+          </span>
+        </div>
+      </div>
+    `).join('');
+
+  const bodyEl = document.getElementById('staffProfileBody');
+  if (bodyEl) {
+    bodyEl.innerHTML = `
+      <div class="profile-header">
+        <div class="profile-avatar">👨‍🎨</div>
+        <div class="profile-name">${esc(st.name)}</div>
+        <div class="profile-phone">${esc(st.role || 'Staff')}${st.phone ? ` • 📞 ${esc(st.phone)}` : ''}</div>
+        <div style="margin-top:6px; font-size:12px; font-weight:700; color:var(--warning);">
+          ${st.hasCommission ? `ውል: ዋና ስራ ${st.serviceCommissionPct || 0}% | ማጠብ ${st.washCommissionPct || 0}%` : 'ውል: ኮሚሽን የለውም (Fixed / No Commission)'}
+        </div>
+      </div>
+
+      <div style="display:flex; gap:6px; justify-content:center; margin-bottom:14px;">
+        <button class="date-chip ${staffProfilePeriod === 'today' ? 'active' : ''}" onclick="window.setStaffProfilePeriod('today')">ዛሬ (Today)</button>
+        <button class="date-chip ${staffProfilePeriod === 'month' ? 'active' : ''}" onclick="window.setStaffProfilePeriod('month')">በዚህ ወር (Month)</button>
+        <button class="date-chip ${staffProfilePeriod === 'all' ? 'active' : ''}" onclick="window.setStaffProfilePeriod('all')">ሁሉም (All)</button>
+      </div>
+
+      <div class="profile-stats">
+        <div class="profile-stat">
+          <div class="label">Jobs (✂️/🧴)</div>
+          <div class="value">${stats.mainJobs} / ${stats.washJobs}</div>
+        </div>
+        <div class="profile-stat paid">
+          <div class="label">Service Sales</div>
+          <div class="value">${money(stats.mainRevenue)}</div>
+        </div>
+        <div class="profile-stat" style="border-color:var(--warning);">
+          <div class="label">Commission</div>
+          <div class="value" style="color:var(--warning);">${money(stats.totalCommission)}</div>
+        </div>
+      </div>
+
+      <div class="history-section"><h4>📜 የስራ ዝርዝር (Work Log)</h4>${logsHtml}</div>
+
+      <div style="display:flex; gap:8px; margin-top:16px;">
+        <button class="btn btn-outline" onclick="window.closeStaffProfile(); window.openStaffModal('${st.id}')" style="margin-top:0;">✏️ Edit Contract</button>
+        <button class="btn btn-danger" onclick="window.deleteStaffMember('${st.id}', '${escJs(st.name)}')" style="margin-top:0;">🗑️ Delete</button>
+      </div>
+    `;
+  }
+  document.getElementById(STAFF_PROFILE_MODAL_ID)?.classList.add('open');
+}
+
+function closeStaffProfile() {
+  document.getElementById(STAFF_PROFILE_MODAL_ID)?.classList.remove('open');
+  currentStaffId = null;
 }
 
 // ═══════════════════════════════════════════
@@ -1037,7 +1336,7 @@ function renderReports() {
 
   const revenue = periodSales.reduce((s, o) => s + (o.paidAmount || 0), 0);
   const expenses = periodExpenses.reduce((s, e) => s + (e.amount || 0), 0);
-  const unpaid = periodSales.reduce((s, o) => s + (o.unpaidAmount || 0), 0);
+  const commissions = periodSales.reduce((s, o) => s + (o.totalCommission || 0), 0);
   const profit = revenue - expenses;
   const cashTotal = periodSales.filter(o => (o.paymentType || 'cash') === 'cash').reduce((s, o) => s + (o.paidAmount || 0), 0);
   const transferTotal = periodSales.filter(o => o.paymentType === 'transfer').reduce((s, o) => s + (o.paidAmount || 0), 0);
@@ -1045,7 +1344,7 @@ function renderReports() {
   document.getElementById('repRevenue').textContent = money(revenue);
   document.getElementById('repExpenses').textContent = money(expenses);
   document.getElementById('repProfit').textContent = money(profit);
-  document.getElementById('repUnpaid').textContent = money(unpaid);
+  if (document.getElementById('repCommissions')) document.getElementById('repCommissions').textContent = money(commissions);
   document.getElementById('repCash').textContent = money(cashTotal) + ' ETB';
   document.getElementById('repTransfer').textContent = money(transferTotal) + ' ETB';
   document.getElementById('reportHeader').textContent = label;
