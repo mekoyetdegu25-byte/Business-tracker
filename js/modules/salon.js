@@ -17,6 +17,7 @@ let editingServiceId = null;
 let editingStaffId = null;
 let currentStaffId = null;
 let staffProfilePeriod = 'month';
+let staffProfileMonth = thisMonthStr();
 
 let servicePage = 1, ordersPage = 1, staffPage = 1, expensesPage = 1;
 let servicePerPage = 10, ordersPerPage = 10, staffPerPage = 10, expensesPerPage = 10;
@@ -94,10 +95,12 @@ const SALON_MODALS_HTML = `
         <option value="Makeup Artist">
         <option value="Nail Technician">
       </datalist>
+      <label class="field-label">💵 Monthly Base Salary (ወርሃዊ ዋና ደመወዝ - ETB)</label>
+      <input type="number" id="staffBaseSalaryInput" placeholder="0.00 (0 if commission only)" min="0" step="any" value="0">
       <label class="field-label">🤝 Contract Type (የኮሚሽን ውል)</label>
       <select id="staffHasCommission" onchange="window.toggleStaffCommissionFields()">
         <option value="yes">✅ Commission Based (በኮሚሽን ውል)</option>
-        <option value="no">❌ No Commission / Fixed Salary (ኮሚሽን የለውም)</option>
+        <option value="no">❌ No Commission (ኮሚሽን የለውም)</option>
       </select>
       <div id="staffCommissionFields">
         <label class="field-label">✂️ Service Commission % (ዋና ስራ / Add-on ሲሰራ)</label>
@@ -113,7 +116,7 @@ const SALON_MODALS_HTML = `
 <div class="modal-overlay" id="${STAFF_PROFILE_MODAL_ID}">
   <div class="modal-content">
     <div class="modal-header">
-      <h3>👨‍🎨 Staff Performance & Commission</h3>
+      <h3>👨‍🎨 Staff Salary & Commission</h3>
       <button class="modal-close" onclick="window.closeStaffProfile()">×</button>
     </div>
     <div class="modal-body" id="staffProfileBody"></div>
@@ -152,7 +155,7 @@ export const SalonModule = {
         <div class="qa-card" onclick="switchPage('panel2', null)"><div class="qa-icon" style="background:rgba(245,158,11,0.1); color:var(--warning);">✂️</div><div class="qa-title">New Service Sale</div></div>
         <div class="qa-card" onclick="switchPage('panel1', null)"><div class="qa-icon" style="background:rgba(59,130,246,0.1); color:var(--info);">💇‍♀️</div><div class="qa-title">Services</div></div>
         <div class="qa-card" onclick="switchPage('panel3', null)"><div class="qa-icon" style="background:rgba(16,185,129,0.1); color:var(--success);">📜</div><div class="qa-title">Sales</div></div>
-        <div class="qa-card" onclick="switchPage('panelStaff', null)"><div class="qa-icon" style="background:rgba(139,92,246,0.1); color:#8b5cf6;">👨‍🎨</div><div class="qa-title">Staff & Commission</div></div>
+        <div class="qa-card" onclick="switchPage('panelStaff', null)"><div class="qa-icon" style="background:rgba(139,92,246,0.1); color:#8b5cf6;">👨‍🎨</div><div class="qa-title">Staff & Payroll</div></div>
         <div class="qa-card" onclick="switchPage('panel4', null)"><div class="qa-icon" style="background:rgba(239,68,68,0.1); color:var(--danger);">💸</div><div class="qa-title">Expenses</div></div>
         <div class="qa-card" onclick="switchPage('panel6', null)"><div class="qa-icon" style="background:rgba(59,130,246,0.1); color:var(--info);">📊</div><div class="qa-title">Reports</div></div>
       </div>
@@ -212,16 +215,12 @@ export const SalonModule = {
     { id: 'panelStaff', html: `
       <div class="card">
         <div class="card-title">
-          <span>👨‍🎨 Staff & Commission Tracker</span>
+          <span>👨‍🎨 Staff Salary & Commission</span>
           <button class="btn btn-primary btn-sm" onclick="window.openStaffModal()">➕ Add Staff</button>
         </div>
         <div class="filter-bar">
           <input type="text" id="searchStaff" placeholder="🔍 Search staff name or role..." oninput="window.slStaffSearch()">
-          <select id="staffPeriodFilter" onchange="window.renderStaffList()" style="width:auto;">
-            <option value="today">📅 Today (ዛሬ)</option>
-            <option value="month" selected>📆 This Month (በዚህ ወር)</option>
-            <option value="all">📊 All Time (ሁሉም)</option>
-          </select>
+          <input type="month" id="staffMonthFilter" onchange="window.renderStaffList()" style="width:auto;">
           <select id="staffBranchFilter" onchange="window.slStaffSearch()" style="display:none; width:auto;"><option value="all">📊 All Branches</option></select>
         </div>
         <div id="staffListContainer"></div>
@@ -235,7 +234,7 @@ export const SalonModule = {
           <h4 style="font-size:14px; font-weight:700; margin-bottom:12px;">➕ Add Expense</h4>
           <div id="expBranchSection" style="display:none; margin-bottom:12px;"><label class="field-label" style="margin-top:0;">🏢 Branch *</label><select id="expBranch"></select></div>
           <label class="field-label" style="margin-top:0;">📁 Category *</label>
-          <input list="expenseCategoryList" id="expCategory" placeholder="e.g. 🏠 Rent, 🧴 Salon Supplies, 👥 Commission/Salary">
+          <input list="expenseCategoryList" id="expCategory" placeholder="e.g. 🏠 Rent, 🧴 Salon Supplies, 👥 Staff Salary / Commission">
           <datalist id="expenseCategoryList"><option value="🏠 Rent"><option value="⚡ Electricity"><option value="💧 Water"><option value="🧴 Salon Supplies"><option value="👥 Staff Salary / Commission"><option value="📱 Phone"></datalist>
           <label class="field-label">💰 Amount (ETB) *</label><input type="number" id="expAmount" placeholder="0.00" step="any">
           <label class="field-label">📅 Date *</label><input type="date" id="expDate">
@@ -352,6 +351,8 @@ export const SalonModule = {
     window.showStaffProfile = showStaffProfile;
     window.closeStaffProfile = closeStaffProfile;
     window.setStaffProfilePeriod = setStaffProfilePeriod;
+    window.changeStaffProfileMonth = changeStaffProfileMonth;
+    window.payStaffBalance = payStaffBalance;
 
     window.addExpense = addExpense;
     window.setExpenseDateFilter = setExpenseDateFilter;
@@ -370,15 +371,18 @@ export const SalonModule = {
     window.slExpensesSearch = () => { expensesPage = 1; renderExpenses(); };
 
     const today = todayStr();
+    const curMonth = thisMonthStr();
+    staffProfileMonth = curMonth;
     if (document.getElementById('orderDate')) document.getElementById('orderDate').value = today;
     if (document.getElementById('expDate')) document.getElementById('expDate').value = today;
     if (document.getElementById('reportDate')) document.getElementById('reportDate').value = today;
-    if (document.getElementById('reportMonth')) document.getElementById('reportMonth').value = thisMonthStr();
+    if (document.getElementById('reportMonth')) document.getElementById('reportMonth').value = curMonth;
     if (document.getElementById('reportYear')) document.getElementById('reportYear').value = thisYearStr();
     if (document.getElementById('orderFilterDate')) document.getElementById('orderFilterDate').value = today;
-    if (document.getElementById('orderFilterMonth')) document.getElementById('orderFilterMonth').value = thisMonthStr();
+    if (document.getElementById('orderFilterMonth')) document.getElementById('orderFilterMonth').value = curMonth;
     if (document.getElementById('expenseFilterDate')) document.getElementById('expenseFilterDate').value = today;
-    if (document.getElementById('expenseFilterMonth')) document.getElementById('expenseFilterMonth').value = thisMonthStr();
+    if (document.getElementById('expenseFilterMonth')) document.getElementById('expenseFilterMonth').value = curMonth;
+    if (document.getElementById('staffMonthFilter')) document.getElementById('staffMonthFilter').value = curMonth;
 
     await loadAllData(appState);
   },
@@ -417,7 +421,8 @@ export const SalonModule = {
       'updateUnpaidDisplay', 'completeOrder', 'setOrderDateFilter', 'renderOrders',
       'openStaffModal', 'closeStaffModal', 'toggleStaffCommissionFields', 'saveStaffMember',
       'deleteStaffMember', 'renderStaffList', 'showStaffProfile', 'closeStaffProfile',
-      'setStaffProfilePeriod', 'addExpense', 'setExpenseDateFilter', 'renderExpenses',
+      'setStaffProfilePeriod', 'changeStaffProfileMonth', 'payStaffBalance',
+      'addExpense', 'setExpenseDateFilter', 'renderExpenses',
       'deleteExpense', 'setReportType', 'renderReports', 'saveSettings', 'addBranch',
       'deleteBranch', 'slServiceSearch', 'slOrdersSearch', 'slStaffSearch', 'slExpensesSearch'
     ];
@@ -443,6 +448,7 @@ async function loadAllData(appState) {
     updateServiceStaffDropdown();
     renderCart();
     renderStaffList();
+    if (currentStaffId) showStaffProfile(currentStaffId);
     renderReports();
   });
   unsubServices = onSnapshot(query(collection(db, 'products'), where('tenantId', '==', tenantId)), snap => {
@@ -453,11 +459,15 @@ async function loadAllData(appState) {
   unsubSales = onSnapshot(query(collection(db, 'sales'), where('tenantId', '==', tenantId)), snap => {
     allSales = []; snap.forEach(d => allSales.push({ id: d.id, ...d.data() }));
     allSales.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-    renderOrders(); renderStaffList(); renderReports(); updateMobileHome();
+    renderOrders(); renderStaffList();
+    if (currentStaffId) showStaffProfile(currentStaffId);
+    renderReports(); updateMobileHome();
   });
   unsubExpenses = onSnapshot(query(collection(db, 'expenses'), where('tenantId', '==', tenantId)), snap => {
     allExpenses = []; snap.forEach(d => allExpenses.push({ id: d.id, ...d.data() }));
-    renderExpenses(); renderReports(); updateMobileHome();
+    renderExpenses(); renderStaffList();
+    if (currentStaffId) showStaffProfile(currentStaffId);
+    renderReports(); updateMobileHome();
   });
 }
 
@@ -842,11 +852,9 @@ async function completeOrder() {
       const stylistObj = allStaff.find(s => s.id === c.stylistId || s.name === c.stylistName);
       const washerObj = c.hasWash ? allStaff.find(s => s.id === c.washerId || s.name === c.washerName) : null;
 
-      // ዋና ሰራተኛ ኮሚሽኑ የሚሰላው በዋናው ስራ ዋጋ (baseLineTotal) ላይ ብቻ ነው
       const stylistPct = (stylistObj && stylistObj.hasCommission) ? (parseFloat(stylistObj.serviceCommissionPct) || 0) : 0;
       const stylistCommission = Math.round(baseLineTotal * (stylistPct / 100) * 100) / 100;
 
-      // አጣቢ ሰራተኛ ኮሚሽኑ የሚሰላው በእጥበቱ ዋጋ (washLineTotal) ላይ ብቻ ነው
       const washerPct = (washerObj && washerObj.hasCommission) ? (parseFloat(washerObj.washCommissionPct) || 0) : 0;
       const washerCommission = c.hasWash ? (Math.round(washLineTotal * (washerPct / 100) * 100) / 100) : 0;
 
@@ -992,7 +1000,7 @@ function renderOrders() {
 }
 
 // ═══════════════════════════════════════════
-// 👨‍🎨 STAFF & COMMISSION MANAGEMENT
+// 👨‍🎨 STAFF SALARY, COMMISSION & PAYOUT
 // ═══════════════════════════════════════════
 function openStaffModal(id = null) {
   editingStaffId = id;
@@ -1003,6 +1011,7 @@ function openStaffModal(id = null) {
     document.getElementById('staffNameInput').value = st.name || '';
     document.getElementById('staffPhoneInput').value = st.phone || '';
     document.getElementById('staffRoleInput').value = st.role || '';
+    document.getElementById('staffBaseSalaryInput').value = st.baseSalary ?? 0;
     document.getElementById('staffHasCommission').value = st.hasCommission ? 'yes' : 'no';
     document.getElementById('staffServicePct').value = st.serviceCommissionPct ?? 0;
     document.getElementById('staffWashPct').value = st.washCommissionPct ?? 0;
@@ -1015,6 +1024,7 @@ function openStaffModal(id = null) {
     document.getElementById('staffNameInput').value = '';
     document.getElementById('staffPhoneInput').value = '';
     document.getElementById('staffRoleInput').value = '';
+    document.getElementById('staffBaseSalaryInput').value = '0';
     document.getElementById('staffHasCommission').value = 'yes';
     document.getElementById('staffServicePct').value = '0';
     document.getElementById('staffWashPct').value = '0';
@@ -1039,12 +1049,14 @@ async function saveStaffMember() {
   const name = document.getElementById('staffNameInput').value.trim();
   const phone = document.getElementById('staffPhoneInput').value.trim();
   const role = document.getElementById('staffRoleInput').value.trim() || 'Stylist';
+  const baseSalary = parseFloat(document.getElementById('staffBaseSalaryInput').value) || 0;
   const hasCommission = document.getElementById('staffHasCommission').value === 'yes';
   const serviceCommissionPct = hasCommission ? (parseFloat(document.getElementById('staffServicePct').value) || 0) : 0;
   const washCommissionPct = hasCommission ? (parseFloat(document.getElementById('staffWashPct').value) || 0) : 0;
   const branch = state.plan === 'pro' ? (document.getElementById('staffBranch')?.value || 'Main') : 'Main';
 
   if (!name) return showToast('የሰራተኛ ስም ያስፈልጋል', 'error');
+  if (baseSalary < 0) return showToast('ዋና ደመወዝ ከ 0 ማነስ አይችልም', 'error');
   if (serviceCommissionPct < 0 || serviceCommissionPct > 100 || washCommissionPct < 0 || washCommissionPct > 100) {
     return showToast('የኮሚሽን መቶኛ ከ 0 እስከ 100 መሆን አለበት', 'error');
   }
@@ -1055,6 +1067,7 @@ async function saveStaffMember() {
       name,
       phone,
       role,
+      baseSalary,
       hasCommission,
       serviceCommissionPct,
       washCommissionPct,
@@ -1080,13 +1093,12 @@ async function deleteStaffMember(id, name) {
   } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
 }
 
-function getStaffStats(staffObj, period = 'month') {
+function getStaffStats(staffObj, period = 'month', targetMonth = thisMonthStr()) {
   const today = todayStr();
-  const month = thisMonthStr();
 
   const periodSales = allSales.filter(s => {
     if (period === 'today') return s.date === today;
-    if (period === 'month') return (s.date || '').startsWith(month);
+    if (period === 'month') return (s.date || '').startsWith(targetMonth);
     return true;
   });
 
@@ -1150,6 +1162,18 @@ function getStaffStats(staffObj, period = 'month') {
     });
   });
 
+  const baseSalary = period === 'month' ? (parseFloat(staffObj.baseSalary) || 0) : 0;
+  const grossPay = baseSalary + totalCommission;
+
+  // ለተመረጠው ወር የተከፈሉ የደመወዝ/ኮሚሽን ወጪዎች (Expenses)
+  const paidExpenses = period === 'month'
+    ? allExpenses.filter(e =>
+        (e.staffId === staffObj.id && (e.payrollMonth === targetMonth || (!e.payrollMonth && (e.date || '').startsWith(targetMonth))))
+      )
+    : [];
+  const paidOut = paidExpenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+  const remainingBalance = Math.max(0, grossPay - paidOut);
+
   return {
     mainJobs,
     washJobs,
@@ -1157,7 +1181,12 @@ function getStaffStats(staffObj, period = 'month') {
     mainRevenue,
     washRevenue,
     totalGenerated: mainRevenue + washRevenue,
+    baseSalary,
     totalCommission,
+    grossPay,
+    paidOut,
+    remainingBalance,
+    paidExpenses,
     logs: logs.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
   };
 }
@@ -1166,7 +1195,8 @@ function renderStaffList() {
   const el = document.getElementById('staffListContainer');
   if (!el) return;
   const search = (document.getElementById('searchStaff')?.value || '').toLowerCase();
-  const period = document.getElementById('staffPeriodFilter')?.value || 'month';
+  const selectedMonth = document.getElementById('staffMonthFilter')?.value || thisMonthStr();
+  staffProfileMonth = selectedMonth;
   const branchFilter = state.plan === 'pro' ? (document.getElementById('staffBranchFilter')?.value || 'all') : 'all';
 
   let list = [...allStaff];
@@ -1191,10 +1221,12 @@ function renderStaffList() {
   const paginated = list.slice(start, start + staffPerPage);
 
   el.innerHTML = paginated.map(st => {
-    const stats = getStaffStats(st, period);
+    const stats = getStaffStats(st, 'month', selectedMonth);
     const contractBadge = st.hasCommission
       ? `<span style="font-size:11px; background:rgba(245,158,11,0.14); color:var(--warning); padding:2px 8px; border-radius:8px; font-weight:700;">✂️ ${st.serviceCommissionPct || 0}% | 🧴 ${st.washCommissionPct || 0}%</span>`
-      : `<span style="font-size:11px; background:rgba(148,163,184,0.16); color:var(--text-muted); padding:2px 8px; border-radius:8px; font-weight:700;">Fixed / No Comm</span>`;
+      : `<span style="font-size:11px; background:rgba(148,163,184,0.16); color:var(--text-muted); padding:2px 8px; border-radius:8px; font-weight:700;">Fixed Salary</span>`;
+
+    const isFullyPaid = stats.grossPay > 0 && stats.remainingBalance <= 0.01;
 
     return `
       <div class="customer-card" onclick="window.showStaffProfile('${st.id}')" style="cursor:pointer;">
@@ -1202,15 +1234,19 @@ function renderStaffList() {
           <div class="customer-info">
             <div class="customer-name">👨‍🎨 ${esc(st.name)} <small style="font-size:11.5px; color:var(--text-muted); font-weight:600;">(${esc(st.role || 'Staff')})</small></div>
             <div class="customer-meta" style="margin-top:4px;">
-              ✂️ ${stats.mainJobs} (${money(stats.mainRevenue)}) • 🧴 ${stats.washJobs} (${money(stats.washRevenue)})
+              💵 ደመወዝ: <b>${money(stats.baseSalary)}</b> • 🤝 ኮሚሽን: <b>${money(stats.totalCommission)}</b>
             </div>
-            <div style="margin-top:6px;">${contractBadge}${st.branch && state.plan === 'pro' ? ` <span style="font-size:11px; color:var(--text-muted);">• 🏢 ${esc(st.branch)}</span>` : ''}</div>
+            <div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              ${contractBadge}
+              ${isFullyPaid ? `<span style="font-size:11px; background:rgba(16,185,129,0.15); color:var(--success); padding:2px 8px; border-radius:8px; font-weight:700;">✅ Paid</span>` : ''}
+            </div>
           </div>
           <div style="text-align:right;">
-            <div style="font-size:11px; color:var(--text-muted); font-weight:700;">COMMISSION</div>
-            <div style="font-size:15px; font-weight:800; color:${st.hasCommission ? 'var(--success)' : 'var(--text-muted)'};">
-              ${st.hasCommission ? `${money(stats.totalCommission)} ETB` : '0.00 ETB'}
+            <div style="font-size:10.5px; color:var(--text-muted); font-weight:700;">TOTAL BALANCE</div>
+            <div style="font-size:15px; font-weight:800; color:${isFullyPaid ? 'var(--success)' : 'var(--primary)'};">
+              ${money(stats.remainingBalance)} ETB
             </div>
+            <div style="font-size:10.5px; color:var(--text-muted);">ጠቅላላ: ${money(stats.grossPay)}</div>
           </div>
         </div>
       </div>
@@ -1225,12 +1261,56 @@ function setStaffProfilePeriod(period) {
   if (currentStaffId) showStaffProfile(currentStaffId);
 }
 
+function changeStaffProfileMonth(monthVal) {
+  if (!monthVal) return;
+  staffProfileMonth = monthVal;
+  staffProfilePeriod = 'month';
+  if (document.getElementById('staffMonthFilter')) {
+    document.getElementById('staffMonthFilter').value = monthVal;
+  }
+  if (currentStaffId) showStaffProfile(currentStaffId);
+}
+
+async function payStaffBalance(staffId) {
+  const st = allStaff.find(x => x.id === staffId);
+  if (!st) return;
+  const stats = getStaffStats(st, 'month', staffProfileMonth);
+
+  const rawAmt = document.getElementById('staffPayAmountInput')?.value;
+  const payAmt = rawAmt !== '' && rawAmt !== undefined ? parseFloat(rawAmt) : stats.remainingBalance;
+
+  if (isNaN(payAmt) || payAmt <= 0) {
+    return showToast('የሚከፈል ትክክለኛ መጠን ያስገቡ', 'error');
+  }
+
+  const branch = state.plan === 'pro' ? (st.branch || 'Main') : 'Main';
+  const noteText = `${st.name} (${staffProfileMonth}) - ደመወዝ: ${money(stats.baseSalary)} + ኮሚሽን: ${money(stats.totalCommission)}`;
+
+  try {
+    await addDoc(collection(db, 'expenses'), {
+      tenantId: state.tenantId,
+      category: '👥 Staff Salary / Commission',
+      amount: payAmt,
+      date: todayStr(),
+      note: noteText,
+      branch,
+      staffId: st.id,
+      staffName: st.name,
+      payrollMonth: staffProfileMonth,
+      createdAt: serverTimestamp()
+    });
+    showToast(`✅ ${money(payAmt)} ETB ተከፍሎ ወደ Expenses ተመዝግቧል`);
+  } catch (e) {
+    showToast('❌ ስህተት: ' + e.message, 'error');
+  }
+}
+
 function showStaffProfile(staffId) {
   currentStaffId = staffId;
   const st = allStaff.find(x => x.id === staffId);
   if (!st) return;
 
-  const stats = getStaffStats(st, staffProfilePeriod);
+  const stats = getStaffStats(st, staffProfilePeriod, staffProfileMonth);
   const logsHtml = stats.logs.length === 0
     ? '<p style="text-align:center; color:var(--text-muted); padding:20px;">በዚህ ጊዜ ውስጥ የተመዘገበ ስራ የለም</p>'
     : stats.logs.map(l => `
@@ -1248,6 +1328,41 @@ function showStaffProfile(staffId) {
       </div>
     `).join('');
 
+  const payrollBoxHtml = staffProfilePeriod === 'month' ? `
+    <div style="background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <span style="font-size:13px; font-weight:800;">💰 የወሩ ሂሳብ (${esc(staffProfileMonth)})</span>
+        <input type="month" value="${esc(staffProfileMonth)}" onchange="window.changeStaffProfileMonth(this.value)" style="width:auto; padding:4px 8px; font-size:12px; margin:0;">
+      </div>
+
+      <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+        <span style="color:var(--text-muted);">💵 ዋና ደመወዝ (Base Salary):</span>
+        <b>${money(stats.baseSalary)} ETB</b>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+        <span style="color:var(--text-muted);">🤝 የወሩ ኮሚሽን (Commission):</span>
+        <b>${money(stats.totalCommission)} ETB</b>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:14px; padding-top:8px; border-top:1px dashed var(--border); margin-bottom:6px;">
+        <span style="font-weight:700;">📊 ጠቅላላ (Total Earned):</span>
+        <b style="color:var(--primary);">${money(stats.grossPay)} ETB</b>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+        <span style="color:var(--success);">✅ የተከፈለ (Paid to Expense):</span>
+        <b style="color:var(--success);">${money(stats.paidOut)} ETB</b>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:15px; padding-top:8px; border-top:1px solid var(--border); margin-bottom:12px;">
+        <span style="font-weight:800;">💳 ቀሪ ክፍያ (Total Balance):</span>
+        <b style="color:${stats.remainingBalance > 0 ? 'var(--danger)' : 'var(--success)'};">${money(stats.remainingBalance)} ETB</b>
+      </div>
+
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="number" id="staffPayAmountInput" value="${stats.remainingBalance > 0 ? stats.remainingBalance.toFixed(2) : ''}" placeholder="Amount to pay..." step="any" style="margin:0; flex:1;">
+        <button class="btn btn-success" onclick="window.payStaffBalance('${st.id}')" style="width:auto; margin:0; padding:10px 14px; white-space:nowrap;">💸 Pay & Add Expense</button>
+      </div>
+    </div>
+  ` : '';
+
   const bodyEl = document.getElementById('staffProfileBody');
   if (bodyEl) {
     bodyEl.innerHTML = `
@@ -1256,15 +1371,17 @@ function showStaffProfile(staffId) {
         <div class="profile-name">${esc(st.name)}</div>
         <div class="profile-phone">${esc(st.role || 'Staff')}${st.phone ? ` • 📞 ${esc(st.phone)}` : ''}</div>
         <div style="margin-top:6px; font-size:12px; font-weight:700; color:var(--warning);">
-          ${st.hasCommission ? `ውል: ዋና ስራ ${st.serviceCommissionPct || 0}% | እጥበት ${st.washCommissionPct || 0}%` : 'ውል: ኮሚሽን የለውም (Fixed / No Commission)'}
+          💵 ደመወዝ: ${money(st.baseSalary || 0)} ETB | ${st.hasCommission ? `ውል: ዋና ስራ ${st.serviceCommissionPct || 0}% / እጥበት ${st.washCommissionPct || 0}%` : 'ኮሚሽን የለውም'}
         </div>
       </div>
 
       <div style="display:flex; gap:6px; justify-content:center; margin-bottom:14px;">
         <button class="date-chip ${staffProfilePeriod === 'today' ? 'active' : ''}" onclick="window.setStaffProfilePeriod('today')">ዛሬ (Today)</button>
-        <button class="date-chip ${staffProfilePeriod === 'month' ? 'active' : ''}" onclick="window.setStaffProfilePeriod('month')">በዚህ ወር (Month)</button>
+        <button class="date-chip ${staffProfilePeriod === 'month' ? 'active' : ''}" onclick="window.setStaffProfilePeriod('month')">ወርሃዊ (Month)</button>
         <button class="date-chip ${staffProfilePeriod === 'all' ? 'active' : ''}" onclick="window.setStaffProfilePeriod('all')">ሁሉም (All)</button>
       </div>
+
+      ${payrollBoxHtml}
 
       <div class="profile-stats">
         <div class="profile-stat">
