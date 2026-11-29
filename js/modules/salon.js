@@ -45,23 +45,26 @@ const SALON_MODALS_HTML = `
         <select id="salonSvcBranch"></select>
       </div>
       <label class="field-label" style="margin-top:0;">📁 Category *</label>
-      <input list="salonCategoryList" id="salonSvcCategory" placeholder="e.g. Haircut, Beauty, Nails, Beard">
+      <input list="salonCategoryList" id="salonSvcCategory" placeholder="e.g. Haircut, Add-ons / Extras, Beauty">
       <datalist id="salonCategoryList">
         <option value="Haircut & Styling">
         <option value="Barber & Beard">
+        <option value="Add-ons / Extras (Scrub, Gel, etc.)">
         <option value="Makeup & Facial">
         <option value="Manicure & Pedicure">
         <option value="Braiding & Treatment">
       </datalist>
       <label class="field-label">💇 Service Name *</label>
-      <input type="text" id="salonSvcName" placeholder="e.g. Fade Haircut / ሜካፕ / ጥፍር">
-      <label class="field-label">👨‍🎨 Default Stylist / Barber (Optional)</label>
+      <input type="text" id="salonSvcName" placeholder="e.g. ሙሉ-ፀጉር እና ፂም / ስክራብ / ጄል">
+      <label class="field-label">👨‍🎨 Default Stylist / Staff (Optional)</label>
       <select id="salonSvcStylist">
         <option value="">-- No Default --</option>
       </select>
-      <label class="field-label">💰 Price (ETB) *</label>
+      <label class="field-label">💰 Base Price (ዋና ዋጋ - ETB) *</label>
       <input type="number" id="salonSvcPrice" placeholder="0.00" step="any">
-      <button class="btn btn-success" onclick="window.saveSalonService()" id="saveSalonSvcBtn">💾 Save</button>
+      <label class="field-label">🧴 Wash Price (የእጥበት ተጨማሪ ዋጋ - ETB, 0 if none)</label>
+      <input type="number" id="salonSvcWashPrice" placeholder="0.00 (Optional)" step="any" value="0">
+      <button class="btn btn-success" onclick="window.saveSalonService()" id="saveSalonSvcBtn" style="margin-top:14px;">💾 Save</button>
     </div>
   </div>
 </div>
@@ -97,10 +100,10 @@ const SALON_MODALS_HTML = `
         <option value="no">❌ No Commission / Fixed Salary (ኮሚሽን የለውም)</option>
       </select>
       <div id="staffCommissionFields">
-        <label class="field-label">✂️ Main Service Commission % (ዋና ስራ ሲሰራ)</label>
+        <label class="field-label">✂️ Service Commission % (ዋና ስራ / Add-on ሲሰራ)</label>
         <input type="number" id="staffServicePct" placeholder="e.g. 40 or 50 (0 if none)" min="0" max="100" step="any" value="0">
-        <label class="field-label">🧴 Wash / Assist Commission % (ፀጉር ሲያጥብ / ሲያግዝ)</label>
-        <input type="number" id="staffWashPct" placeholder="e.g. 15 or 20 (0 if none)" min="0" max="100" step="any" value="0">
+        <label class="field-label">🧴 Wash Commission % (ከእጥበት ዋጋ ላይ የሚያገኘው %)</label>
+        <input type="number" id="staffWashPct" placeholder="e.g. 50 or 100 (0 if none)" min="0" max="100" step="any" value="0">
       </div>
       <button class="btn btn-success" onclick="window.saveStaffMember()" id="saveStaffBtn" style="margin-top:14px;">💾 Save Staff</button>
     </div>
@@ -186,7 +189,7 @@ export const SalonModule = {
           </div>
         </div>
         <div class="pos-products">
-          <div class="pos-products-header"><input type="text" id="searchProduct" placeholder="🔍 Search service or stylist..." oninput="window.renderPOSProducts()" style="padding:12px 16px;"></div>
+          <div class="pos-products-header"><input type="text" id="searchProduct" placeholder="🔍 Search service, scrub, gel, stylist..." oninput="window.renderPOSProducts()" style="padding:12px 16px;"></div>
           <div class="pos-products-grid" id="sellProductList"></div>
         </div>
       </div>
@@ -329,6 +332,7 @@ export const SalonModule = {
     window.renderPOSProducts = renderPOSProducts;
     window.addToCart = addToCart;
     window.updateCartQty = updateCartQty;
+    window.toggleCartItemWash = toggleCartItemWash;
     window.updateCartItemStylist = updateCartItemStylist;
     window.updateCartItemWasher = updateCartItemWasher;
     window.removeFromCart = removeFromCart;
@@ -409,7 +413,7 @@ export const SalonModule = {
     const fnNames = [
       'openSalonServiceModal', 'closeSalonServiceModal', 'saveSalonService', 'deleteSalonService',
       'toggleCategory', 'renderSalonServiceList', 'renderPOSProducts', 'addToCart', 'updateCartQty',
-      'updateCartItemStylist', 'updateCartItemWasher', 'removeFromCart', 'clearCart',
+      'toggleCartItemWash', 'updateCartItemStylist', 'updateCartItemWasher', 'removeFromCart', 'clearCart',
       'updateUnpaidDisplay', 'completeOrder', 'setOrderDateFilter', 'renderOrders',
       'openStaffModal', 'closeStaffModal', 'toggleStaffCommissionFields', 'saveStaffMember',
       'deleteStaffMember', 'renderStaffList', 'showStaffProfile', 'closeStaffProfile',
@@ -551,6 +555,7 @@ function openSalonServiceModal(id = null) {
     document.getElementById('salonSvcName').value = s.name || '';
     document.getElementById('salonSvcStylist').value = s.stylist || '';
     document.getElementById('salonSvcPrice').value = s.price || '';
+    document.getElementById('salonSvcWashPrice').value = s.washPrice ?? 0;
     if (state.plan === 'pro' && s.branch && document.getElementById('salonSvcBranch')) {
       document.getElementById('salonSvcBranch').value = s.branch;
     }
@@ -561,6 +566,7 @@ function openSalonServiceModal(id = null) {
     document.getElementById('salonSvcName').value = '';
     document.getElementById('salonSvcStylist').value = '';
     document.getElementById('salonSvcPrice').value = '';
+    document.getElementById('salonSvcWashPrice').value = '0';
     document.getElementById('saveSalonSvcBtn').textContent = '💾 Save';
   }
   document.getElementById(SERVICE_MODAL_ID)?.classList.add('open');
@@ -576,18 +582,20 @@ async function saveSalonService() {
   const name = document.getElementById('salonSvcName').value.trim();
   const stylist = document.getElementById('salonSvcStylist').value.trim();
   const price = parseFloat(document.getElementById('salonSvcPrice').value);
+  const washPrice = parseFloat(document.getElementById('salonSvcWashPrice').value) || 0;
   const branch = state.plan === 'pro' ? (document.getElementById('salonSvcBranch')?.value || 'Main') : 'Main';
 
   if (!category) return showToast('Category ያስፈልጋል', 'error');
   if (!name) return showToast('የአገልግሎት ስም ያስፈልጋል', 'error');
   if (isNaN(price) || price <= 0) return showToast('ትክክል ያለው ዋጋ ያስፈልጋል', 'error');
+  if (washPrice < 0) return showToast('የእጥበት ዋጋ ከ 0 ማነስ አይችልም', 'error');
 
   try {
     if (editingServiceId) {
-      await updateDoc(doc(db, 'products', editingServiceId), { category, name, stylist, price, branch });
+      await updateDoc(doc(db, 'products', editingServiceId), { category, name, stylist, price, washPrice, branch });
       showToast('✅ ተሻሽሏል');
     } else {
-      await addDoc(collection(db, 'products'), { tenantId: state.tenantId, category, name, stylist, price, branch, serviceType: 'salon', createdAt: serverTimestamp() });
+      await addDoc(collection(db, 'products'), { tenantId: state.tenantId, category, name, stylist, price, washPrice, branch, serviceType: 'salon', createdAt: serverTimestamp() });
       showToast('✅ አገልግሎት ተጨምሯል');
     }
     closeSalonServiceModal();
@@ -636,14 +644,14 @@ function renderSalonServiceList() {
   container.innerHTML = Object.keys(grouped).sort().map(cat => {
     const items = grouped[cat].sort((a, b) => a.name.localeCompare(b.name));
     const isOpen = openCategories.has(cat) || (search && search.length > 0);
-    return `<div class="category-collapsible ${isOpen ? 'open' : ''}"><div class="category-header" onclick="window.toggleCategory('${escJs(cat)}')"><div class="category-header-left"><span class="category-arrow">▶</span><span class="category-name">📁 ${esc(cat)}</span><span class="category-count">${items.length}</span></div></div><div class="category-body">${items.map(s => `<div class="item-row"><div class="item-row-name">✂️ ${esc(s.name)} ${s.stylist ? `<small style="font-size:11px; color:var(--text-muted);">• 👨‍🎨 ${esc(s.stylist)}</small>` : ''}</div><div class="item-row-price">${money(s.price)} ETB</div><div style="display:flex; gap:4px;"><button class="action-btn btn-edit" onclick="event.stopPropagation(); window.openSalonServiceModal('${s.id}')" style="background:rgba(59,130,246,0.1); color:var(--info); padding:4px 8px; border-radius:6px; border:none; cursor:pointer;">✏️</button><button class="action-btn btn-delete" onclick="event.stopPropagation(); window.deleteSalonService('${s.id}')" style="background:rgba(239,68,68,0.1); color:var(--danger); padding:4px 8px; border-radius:6px; border:none; cursor:pointer;">🗑️</button></div></div>`).join('')}</div></div>`;
+    return `<div class="category-collapsible ${isOpen ? 'open' : ''}"><div class="category-header" onclick="window.toggleCategory('${escJs(cat)}')"><div class="category-header-left"><span class="category-arrow">▶</span><span class="category-name">📁 ${esc(cat)}</span><span class="category-count">${items.length}</span></div></div><div class="category-body">${items.map(s => `<div class="item-row"><div class="item-row-name">✂️ ${esc(s.name)} ${s.stylist ? `<small style="font-size:11px; color:var(--text-muted);">• 👨‍🎨 ${esc(s.stylist)}</small>` : ''}${(s.washPrice || 0) > 0 ? ` <small style="font-size:11px; color:var(--info); font-weight:700;">• 🧴 Wash +${money(s.washPrice)}</small>` : ''}</div><div class="item-row-price">${money(s.price)} ETB</div><div style="display:flex; gap:4px;"><button class="action-btn btn-edit" onclick="event.stopPropagation(); window.openSalonServiceModal('${s.id}')" style="background:rgba(59,130,246,0.1); color:var(--info); padding:4px 8px; border-radius:6px; border:none; cursor:pointer;">✏️</button><button class="action-btn btn-delete" onclick="event.stopPropagation(); window.deleteSalonService('${s.id}')" style="background:rgba(239,68,68,0.1); color:var(--danger); padding:4px 8px; border-radius:6px; border:none; cursor:pointer;">🗑️</button></div></div>`).join('')}</div></div>`;
   }).join('');
 
   renderPagination('salonServicePagination', filtered.length, servicePage, servicePerPage, (p) => { servicePage = p; renderSalonServiceList(); }, (pp) => { servicePerPage = pp; servicePage = 1; renderSalonServiceList(); });
 }
 
 // ═══════════════════════════════════════════
-// 🛒 POS / SELL (PER-SERVICE STYLIST & WASHER)
+// 🛒 POS / SELL (WITH WASH OPTION & ADD-ONS)
 // ═══════════════════════════════════════════
 function renderPOSProducts() {
   const listEl = document.getElementById('sellProductList');
@@ -661,7 +669,12 @@ function renderPOSProducts() {
 
   listEl.innerHTML = filtered.sort((a, b) => a.name.localeCompare(b.name)).map(s => `
     <div class="product-card" onclick="window.addToCart('${s.id}')">
-      <div><div class="p-name">${esc(s.name)}</div><div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${esc(s.category || '')}${s.stylist ? ` • 👨‍🎨 ${esc(s.stylist)}` : ''}</div></div>
+      <div>
+        <div class="p-name">${esc(s.name)}</div>
+        <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">
+          ${esc(s.category || '')}${(s.washPrice || 0) > 0 ? ` • 🧴 +${money(s.washPrice)}` : ''}
+        </div>
+      </div>
       <div class="p-price">${money(s.price)}</div>
     </div>
   `).join('');
@@ -674,7 +687,9 @@ function addToCart(id) {
   cart.push({
     id,
     name: s.name,
-    price: s.price,
+    basePrice: parseFloat(s.price) || 0,
+    washPrice: parseFloat(s.washPrice) || 0,
+    hasWash: false,
     qty: 1,
     stylistId: matchedStaff ? matchedStaff.id : '',
     stylistName: matchedStaff ? matchedStaff.name : (s.stylist || ''),
@@ -692,6 +707,16 @@ function updateCartQty(i, delta) {
   renderCart();
 }
 
+function toggleCartItemWash(i, checked) {
+  const item = cart[i]; if (!item) return;
+  item.hasWash = Boolean(checked);
+  if (!item.hasWash) {
+    item.washerId = '';
+    item.washerName = '';
+  }
+  renderCart();
+}
+
 function updateCartItemStylist(i, staffId) {
   const item = cart[i]; if (!item) return;
   const st = allStaff.find(x => x.id === staffId);
@@ -704,10 +729,18 @@ function updateCartItemWasher(i, staffId) {
   const st = allStaff.find(x => x.id === staffId);
   item.washerId = st ? st.id : '';
   item.washerName = st ? st.name : '';
+  if (item.washerId && !item.hasWash) {
+    item.hasWash = true;
+    renderCart();
+  }
 }
 
 function removeFromCart(i) { cart.splice(i, 1); renderCart(); }
 function clearCart() { cart = []; renderCart(); }
+
+function getCartItemUnitTotal(c) {
+  return (c.basePrice || 0) + (c.hasWash ? (c.washPrice || 0) : 0);
+}
 
 function renderCart() {
   const el = document.getElementById('cartList'); if (!el) return;
@@ -720,29 +753,47 @@ function renderCart() {
 
   let total = 0;
   el.innerHTML = cart.map((c, i) => {
-    total += c.price * c.qty;
-    const stylistOpts = `<option value="">-- ሰሪ (Stylist) --</option>` +
+    const unitPrice = getCartItemUnitTotal(c);
+    const lineTotal = unitPrice * c.qty;
+    total += lineTotal;
+
+    const stylistOpts = `<option value="">-- ሰራተኛ ይምረጡ --</option>` +
       allStaff.map(st => `<option value="${esc(st.id)}" ${c.stylistId === st.id ? 'selected' : ''}>${esc(st.name)}${st.role ? ` (${esc(st.role)})` : ''}</option>`).join('');
-    const washerOpts = `<option value="">-- አጣቢ የለም (No Washer) --</option>` +
+    const washerOpts = `<option value="">-- አጣቢ ይምረጡ --</option>` +
       allStaff.map(st => `<option value="${esc(st.id)}" ${c.washerId === st.id ? 'selected' : ''}>${esc(st.name)}${st.role ? ` (${esc(st.role)})` : ''}</option>`).join('');
 
+    const hasWashOption = (c.washPrice || 0) > 0;
+
     return `
-      <div class="cart-item" style="flex-direction:column; align-items:stretch; gap:8px; padding:10px; border-bottom:1px solid var(--border);">
+      <div class="cart-item" style="flex-direction:column; align-items:stretch; gap:8px; padding:11px; border-bottom:1px solid var(--border);">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-          <div class="ci-info"><div class="ci-name">${esc(c.name)}</div><div class="ci-price">${money(c.price)}</div></div>
+          <div class="ci-info">
+            <div class="ci-name">${esc(c.name)} ${c.hasWash ? `<span style="font-size:11px; color:var(--info); font-weight:700;">(+እጥበት)</span>` : ''}</div>
+            <div class="ci-price">${money(c.basePrice)}${c.hasWash ? ` + ${money(c.washPrice)} wash` : ''} ETB</div>
+          </div>
           <div class="ci-qty"><button onclick="window.updateCartQty(${i}, -1)">−</button><span>${c.qty}</span><button onclick="window.updateCartQty(${i}, 1)">+</button></div>
-          <div class="ci-total">${money(c.price * c.qty)}</div>
+          <div class="ci-total">${money(lineTotal)}</div>
           <div class="ci-del" onclick="window.removeFromCart(${i})">✕</div>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+
+        ${hasWashOption ? `
+          <label style="display:flex; align-items:center; gap:8px; background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.25); padding:7px 10px; border-radius:8px; cursor:pointer; font-size:12.5px; font-weight:700; color:var(--text-main); margin:0;">
+            <input type="checkbox" ${c.hasWash ? 'checked' : ''} onchange="window.toggleCartItemWash(${i}, this.checked)" style="width:16px; height:16px; margin:0; cursor:pointer;">
+            <span>🧴 እጥበት አለው (+${money(c.washPrice)} ETB)</span>
+          </label>
+        ` : ''}
+
+        <div style="display:grid; grid-template-columns:${c.hasWash ? '1fr 1fr' : '1fr'}; gap:6px;">
           <div>
             <div style="font-size:10px; font-weight:700; color:var(--text-muted); margin-bottom:2px;">👨‍🎨 ዋና ሰራተኛ (Stylist)</div>
             <select onchange="window.updateCartItemStylist(${i}, this.value)" style="padding:6px 8px; font-size:12px; margin:0;">${stylistOpts}</select>
           </div>
-          <div>
-            <div style="font-size:10px; font-weight:700; color:var(--text-muted); margin-bottom:2px;">🧴 ያጠበ ሰራተኛ (Washer)</div>
-            <select onchange="window.updateCartItemWasher(${i}, this.value)" style="padding:6px 8px; font-size:12px; margin:0;">${washerOpts}</select>
-          </div>
+          ${c.hasWash ? `
+            <div>
+              <div style="font-size:10px; font-weight:700; color:var(--info); margin-bottom:2px;">🧴 አጣቢ ሰራተኛ (Washer)</div>
+              <select onchange="window.updateCartItemWasher(${i}, this.value)" style="padding:6px 8px; font-size:12px; margin:0; border-color:rgba(59,130,246,0.45);">${washerOpts}</select>
+            </div>
+          ` : ''}
         </div>
       </div>
     `;
@@ -753,7 +804,7 @@ function renderCart() {
 }
 
 function updateUnpaidDisplay() {
-  const total = cart.reduce((s, c) => s + (c.price * c.qty), 0);
+  const total = cart.reduce((s, c) => s + (getCartItemUnitTotal(c) * c.qty), 0);
   const paidRaw = document.getElementById('orderPaid')?.value;
   const paid = (paidRaw === '' || paidRaw === null || paidRaw === undefined) ? total : (parseFloat(paidRaw) || 0);
   const unpaid = Math.max(0, total - paid);
@@ -765,7 +816,7 @@ async function completeOrder() {
   const customer = document.getElementById('orderCustomer').value.trim() || 'Walk-in';
   const phone = document.getElementById('orderPhone').value.trim();
   const orderDate = document.getElementById('orderDate').value;
-  const total = cart.reduce((s, c) => s + (c.price * c.qty), 0);
+  const total = cart.reduce((s, c) => s + (getCartItemUnitTotal(c) * c.qty), 0);
   const paidRaw = document.getElementById('orderPaid').value;
   const paid = (paidRaw === '' || paidRaw === null) ? total : (parseFloat(paidRaw) || 0);
   const paymentType = document.getElementById('orderPaymentType').value;
@@ -776,33 +827,46 @@ async function completeOrder() {
   if (paid > total) return showToast('የተከፈለው ከጠቅላላ መብለጥ አይችልም', 'error');
 
   if (allStaff.length > 0 && cart.some(c => !c.stylistId && !c.stylistName)) {
-    return showToast('እባክዎ ለእያንዳንዱ አገልግሎት ዋና ሰራተኛ (Stylist) ይምረጡ', 'error');
+    return showToast('እባክዎ ለእያንዳንዱ አገልግሎት ዋና ሰራተኛ ይምረጡ', 'error');
+  }
+  if (allStaff.length > 0 && cart.some(c => c.hasWash && !c.washerId && !c.washerName)) {
+    return showToast('እጥበት ስለተመረጠ እባክዎ አጣቢ ሰራተኛ (Washer) ይምረጡ', 'error');
   }
 
   try {
     const items = cart.map(c => {
-      const lineTotal = c.price * c.qty;
+      const baseLineTotal = (c.basePrice || 0) * c.qty;
+      const washLineTotal = c.hasWash ? ((c.washPrice || 0) * c.qty) : 0;
+      const lineTotal = baseLineTotal + washLineTotal;
+
       const stylistObj = allStaff.find(s => s.id === c.stylistId || s.name === c.stylistName);
-      const washerObj = allStaff.find(s => s.id === c.washerId || s.name === c.washerName);
+      const washerObj = c.hasWash ? allStaff.find(s => s.id === c.washerId || s.name === c.washerName) : null;
 
+      // ዋና ሰራተኛ ኮሚሽኑ የሚሰላው በዋናው ስራ ዋጋ (baseLineTotal) ላይ ብቻ ነው
       const stylistPct = (stylistObj && stylistObj.hasCommission) ? (parseFloat(stylistObj.serviceCommissionPct) || 0) : 0;
-      const washerPct = (washerObj && washerObj.hasCommission) ? (parseFloat(washerObj.washCommissionPct) || 0) : 0;
+      const stylistCommission = Math.round(baseLineTotal * (stylistPct / 100) * 100) / 100;
 
-      const stylistCommission = Math.round(lineTotal * (stylistPct / 100) * 100) / 100;
-      const washerCommission = Math.round(lineTotal * (washerPct / 100) * 100) / 100;
+      // አጣቢ ሰራተኛ ኮሚሽኑ የሚሰላው በእጥበቱ ዋጋ (washLineTotal) ላይ ብቻ ነው
+      const washerPct = (washerObj && washerObj.hasCommission) ? (parseFloat(washerObj.washCommissionPct) || 0) : 0;
+      const washerCommission = c.hasWash ? (Math.round(washLineTotal * (washerPct / 100) * 100) / 100) : 0;
 
       return {
         id: c.id,
         name: c.name,
-        price: c.price,
+        basePrice: c.basePrice || 0,
+        washPrice: c.hasWash ? (c.washPrice || 0) : 0,
+        hasWash: Boolean(c.hasWash),
+        price: getCartItemUnitTotal(c),
         qty: c.qty,
+        baseTotal: baseLineTotal,
+        washTotal: washLineTotal,
         total: lineTotal,
         stylistId: stylistObj?.id || c.stylistId || '',
         stylistName: stylistObj?.name || c.stylistName || '',
         stylistCommissionPct: stylistPct,
         stylistCommission,
-        washerId: washerObj?.id || c.washerId || '',
-        washerName: washerObj?.name || c.washerName || '',
+        washerId: c.hasWash ? (washerObj?.id || c.washerId || '') : '',
+        washerName: c.hasWash ? (washerObj?.name || c.washerName || '') : '',
         washerCommissionPct: washerPct,
         washerCommission
       };
@@ -894,9 +958,10 @@ function renderOrders() {
 
   el.innerHTML = paginated.map(o => {
     const itemsList = (o.items || []).map(i => {
+      const washTag = i.hasWash ? ` + 🧴 እጥበት (${money(i.washTotal ?? i.washPrice ?? 0)})` : '';
       const stInfo = i.stylistName ? ` • 👨‍🎨 ${esc(i.stylistName)}${i.stylistCommission > 0 ? ` (${money(i.stylistCommission)})` : ''}` : '';
-      const wsInfo = i.washerName ? ` • 🧴 ${esc(i.washerName)}${i.washerCommission > 0 ? ` (${money(i.washerCommission)})` : ''}` : '';
-      return `${esc(i.name)} × ${i.qty} = ${money(i.total)} ETB${stInfo}${wsInfo}`;
+      const wsInfo = (i.hasWash && i.washerName) ? ` • 🧴 ${esc(i.washerName)}${i.washerCommission > 0 ? ` (${money(i.washerCommission)})` : ''}` : '';
+      return `${esc(i.name)} × ${i.qty}${washTag} = ${money(i.total)} ETB${stInfo}${wsInfo}`;
     }).join('<br>');
     const unpaid = (o.unpaidAmount || 0);
     return `<div class="order-card" style="border-left: 4px solid var(--primary);">
@@ -1036,25 +1101,27 @@ function getStaffStats(staffObj, period = 'month') {
     (sale.items || []).forEach(item => {
       const isStylist = (item.stylistId && item.stylistId === staffObj.id) ||
         (!item.stylistId && item.stylistName && item.stylistName.toLowerCase() === staffObj.name.toLowerCase());
-      const isWasher = (item.washerId && item.washerId === staffObj.id) ||
-        (!item.washerId && item.washerName && item.washerName.toLowerCase() === staffObj.name.toLowerCase());
+      const isWasher = item.hasWash && (
+        (item.washerId && item.washerId === staffObj.id) ||
+        (!item.washerId && item.washerName && item.washerName.toLowerCase() === staffObj.name.toLowerCase())
+      );
 
       if (isStylist) {
         const qty = Number(item.qty) || 1;
-        const amt = Number(item.total) || 0;
+        const baseAmt = item.baseTotal !== undefined ? Number(item.baseTotal) : (Number(item.total) || 0);
         const comm = item.stylistCommission !== undefined
           ? Number(item.stylistCommission)
-          : (staffObj.hasCommission ? Math.round(amt * ((staffObj.serviceCommissionPct || 0) / 100) * 100) / 100 : 0);
+          : (staffObj.hasCommission ? Math.round(baseAmt * ((staffObj.serviceCommissionPct || 0) / 100) * 100) / 100 : 0);
 
         mainJobs += qty;
-        mainRevenue += amt;
+        mainRevenue += baseAmt;
         totalCommission += comm;
         logs.push({
           date: sale.date,
           serviceName: item.name,
           qty,
-          roleDone: '✂️ Stylist / Main',
-          amount: amt,
+          roleDone: '✂️ ዋና ስራ (Service)',
+          amount: baseAmt,
           commission: comm,
           customer: sale.customer || 'Walk-in'
         });
@@ -1062,20 +1129,20 @@ function getStaffStats(staffObj, period = 'month') {
 
       if (isWasher) {
         const qty = Number(item.qty) || 1;
-        const amt = Number(item.total) || 0;
+        const washAmt = item.washTotal !== undefined ? Number(item.washTotal) : ((Number(item.washPrice) || 0) * qty);
         const comm = item.washerCommission !== undefined
           ? Number(item.washerCommission)
-          : (staffObj.hasCommission ? Math.round(amt * ((staffObj.washCommissionPct || 0) / 100) * 100) / 100 : 0);
+          : (staffObj.hasCommission ? Math.round(washAmt * ((staffObj.washCommissionPct || 0) / 100) * 100) / 100 : 0);
 
         washJobs += qty;
-        washRevenue += amt;
+        washRevenue += washAmt;
         totalCommission += comm;
         logs.push({
           date: sale.date,
-          serviceName: item.name,
+          serviceName: `${item.name} (እጥበት)`,
           qty,
-          roleDone: '🧴 Washer / Assist',
-          amount: amt,
+          roleDone: '🧴 እጥበት ብቻ (Wash)',
+          amount: washAmt,
           commission: comm,
           customer: sale.customer || 'Walk-in'
         });
@@ -1089,6 +1156,7 @@ function getStaffStats(staffObj, period = 'month') {
     totalJobs: mainJobs + washJobs,
     mainRevenue,
     washRevenue,
+    totalGenerated: mainRevenue + washRevenue,
     totalCommission,
     logs: logs.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
   };
@@ -1134,7 +1202,7 @@ function renderStaffList() {
           <div class="customer-info">
             <div class="customer-name">👨‍🎨 ${esc(st.name)} <small style="font-size:11.5px; color:var(--text-muted); font-weight:600;">(${esc(st.role || 'Staff')})</small></div>
             <div class="customer-meta" style="margin-top:4px;">
-              ✂️ ${stats.mainJobs} main • 🧴 ${stats.washJobs} wash • 💰 ${money(stats.mainRevenue)} ETB
+              ✂️ ${stats.mainJobs} (${money(stats.mainRevenue)}) • 🧴 ${stats.washJobs} (${money(stats.washRevenue)})
             </div>
             <div style="margin-top:6px;">${contractBadge}${st.branch && state.plan === 'pro' ? ` <span style="font-size:11px; color:var(--text-muted);">• 🏢 ${esc(st.branch)}</span>` : ''}</div>
           </div>
@@ -1188,7 +1256,7 @@ function showStaffProfile(staffId) {
         <div class="profile-name">${esc(st.name)}</div>
         <div class="profile-phone">${esc(st.role || 'Staff')}${st.phone ? ` • 📞 ${esc(st.phone)}` : ''}</div>
         <div style="margin-top:6px; font-size:12px; font-weight:700; color:var(--warning);">
-          ${st.hasCommission ? `ውል: ዋና ስራ ${st.serviceCommissionPct || 0}% | ማጠብ ${st.washCommissionPct || 0}%` : 'ውል: ኮሚሽን የለውም (Fixed / No Commission)'}
+          ${st.hasCommission ? `ውል: ዋና ስራ ${st.serviceCommissionPct || 0}% | እጥበት ${st.washCommissionPct || 0}%` : 'ውል: ኮሚሽን የለውም (Fixed / No Commission)'}
         </div>
       </div>
 
@@ -1204,8 +1272,8 @@ function showStaffProfile(staffId) {
           <div class="value">${stats.mainJobs} / ${stats.washJobs}</div>
         </div>
         <div class="profile-stat paid">
-          <div class="label">Service Sales</div>
-          <div class="value">${money(stats.mainRevenue)}</div>
+          <div class="label">Work Value</div>
+          <div class="value">${money(stats.totalGenerated)}</div>
         </div>
         <div class="profile-stat" style="border-color:var(--warning);">
           <div class="label">Commission</div>
