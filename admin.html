@@ -331,6 +331,7 @@
               <option value="hardware">🧱 Hardware</option>
               <option value="printing">🖨️ Printing</option>
               <option value="furniture">🛋️ Furniture</option>
+              <option value="gym">🏋️ Gym</option>
             </select>
           </div>
           <div id="tenantList" class="cards-list-grid"></div>
@@ -447,6 +448,7 @@
                 <option value="hardware">🧱 Hardware & Construction</option>
                 <option value="printing">🖨️ Printing, Copy & Stationery</option>
                 <option value="furniture">🛋️ Furniture & Woodwork</option>
+                <option value="gym">🏋️ Gym & Fitness</option>
               </select>
             </div>
             <div>
@@ -641,7 +643,7 @@ const BIZ_ICONS = {
   drinks_distributor: '🍾', laundry: '🧺', pension: '🏠',
   appointments: '📅', clothes: '👗', salon: '✂️',
   electronics: '🔌', hardware: '🧱', printing: '🖨️',
-  furniture: '🛋️'
+  furniture: '🛋️', gym: '🏋️'
 };
 
 window.switchAdminTab = function(panelId) {
@@ -1302,7 +1304,7 @@ window.deleteTenant = async function(id, name) {
     const collections = [
       'products', 'sales', 'expenses', 'purchases', 
       'branches', 'customers', 'categories', 'rooms',
-      'quickSales', 'fixedExpenses', 'creditPayments', 'payments', 'employees', 'billingPayments', 'billingRequests'
+      'quickSales', 'fixedExpenses', 'creditPayments', 'payments', 'employees', 'staff', 'billingPayments', 'billingRequests'
     ];
     for (const colName of collections) {
       const snap = await getDocs(query(collection(db, colName), where('tenantId', '==', id)));
