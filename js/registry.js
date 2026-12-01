@@ -15,6 +15,7 @@ import { ElectronicsModule } from './modules/electronics.js';
 import { HardwareModule } from './modules/hardware.js';
 import { PrintingModule } from './modules/printing.js';
 import { FurnitureModule } from './modules/furniture.js';
+import { GymModule } from './modules/gym.js';
 
 // ═══════════════════════════════════════════
 // 📦 ሁሉም ዘርፎች እዚህ ይመዘገባሉ
@@ -34,6 +35,7 @@ export const MODULES = {
   hardware: HardwareModule,
   printing: PrintingModule,
   furniture: FurnitureModule,
+  gym: GymModule,
   
   //retail: RetailModule, 🔜 ወደፊት የሚጨመሩ ዘርፎች
   // retail: RetailModule,
