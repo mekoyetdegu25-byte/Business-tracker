@@ -15,6 +15,7 @@ let allTrainers = [];
 
 let editingPlanId = null;
 let editingMemberId = null;
+let payingMemberId = null;
 let editingTrainerId = null;
 let currentTrainerId = null;
 let trainerProfileMonth = thisMonthStr();
@@ -31,6 +32,7 @@ let unsubBranches = null, unsubPlans = null, unsubMembers = null, unsubSales = n
 
 const PLAN_MODAL_ID = 'gymPlanModal';
 const MEMBER_MODAL_ID = 'gymMemberModal';
+const MEMBER_PAY_MODAL_ID = 'gymMemberPayModal';
 const TRAINER_MODAL_ID = 'gymTrainerModal';
 const TRAINER_PROFILE_MODAL_ID = 'gymTrainerProfileModal';
 
@@ -98,6 +100,35 @@ const GYM_MODALS_HTML = `
         <option value="transfer">🏦 Transfer</option>
       </select>
       <button class="btn btn-success" onclick="window.saveGymMember()" id="saveGymMemberBtn" style="margin-top:14px;">💾 Save Member</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="${MEMBER_PAY_MODAL_ID}">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>💵 Pay Remaining Balance</h3>
+      <button class="modal-close" onclick="window.closeGymMemberPayModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:14px;">
+        <div style="font-weight:800; font-size:15px;" id="payModalMemberName">-</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:4px;" id="payModalPlanInfo">-</div>
+        <div style="display:flex; justify-content:space-between; font-size:13px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+          <span>የቀረ ሂሳብ (Unpaid Balance):</span>
+          <b style="color:var(--danger); font-size:15px;" id="payModalUnpaidAmt">0.00 ETB</b>
+        </div>
+      </div>
+      <label class="field-label" style="margin-top:0;">💰 የሚከፈል መጠን (Amount to Pay - ETB) *</label>
+      <input type="number" id="payModalInputAmt" placeholder="0.00" min="0" step="any">
+      <label class="field-label">📅 የክፍያ ቀን (Payment Date) *</label>
+      <input type="date" id="payModalDate">
+      <label class="field-label">💳 Payment Type</label>
+      <select id="payModalMethod">
+        <option value="cash">💵 Cash</option>
+        <option value="transfer">🏦 Transfer</option>
+      </select>
+      <button class="btn btn-success" onclick="window.submitGymMemberBalancePay()" style="margin-top:14px;">✅ Confirm Payment</button>
     </div>
   </div>
 </div>
@@ -196,6 +227,7 @@ export const GymModule = {
           <button class="date-chip" onclick="window.setMemberStatusFilter('active', this)">🟢 Active</button>
           <button class="date-chip" onclick="window.setMemberStatusFilter('expiring', this)">🟡 Expiring (≤5d)</button>
           <button class="date-chip" onclick="window.setMemberStatusFilter('expired', this)">🔴 Expired</button>
+          <button class="date-chip" onclick="window.setMemberStatusFilter('unpaid', this)">⚠️ Unpaid</button>
         </div>
         <div id="gymMemberListContainer"></div>
         <div class="pagination-controls" id="gymMemberPagination"></div>
@@ -335,6 +367,7 @@ export const GymModule = {
       if (
         !document.getElementById(PLAN_MODAL_ID) ||
         !document.getElementById(MEMBER_MODAL_ID) ||
+        !document.getElementById(MEMBER_PAY_MODAL_ID) ||
         !document.getElementById(TRAINER_MODAL_ID) ||
         !document.getElementById(TRAINER_PROFILE_MODAL_ID)
       ) {
@@ -350,6 +383,9 @@ export const GymModule = {
 
     window.openGymMemberModal = openGymMemberModal;
     window.closeGymMemberModal = closeGymMemberModal;
+    window.openGymMemberPayModal = openGymMemberPayModal;
+    window.closeGymMemberPayModal = closeGymMemberPayModal;
+    window.submitGymMemberBalancePay = submitGymMemberBalancePay;
     window.onGymMemberPlanChange = onGymMemberPlanChange;
     window.updateMemberExpiryPreview = updateMemberExpiryPreview;
     window.updateMemberUnpaidPreview = updateMemberUnpaidPreview;
@@ -427,17 +463,19 @@ export const GymModule = {
 
     document.getElementById(PLAN_MODAL_ID)?.remove();
     document.getElementById(MEMBER_MODAL_ID)?.remove();
+    document.getElementById(MEMBER_PAY_MODAL_ID)?.remove();
     document.getElementById(TRAINER_MODAL_ID)?.remove();
     document.getElementById(TRAINER_PROFILE_MODAL_ID)?.remove();
 
     allBranches = []; allPlans = []; allMembers = []; allSales = []; allExpenses = []; allTrainers = [];
-    editingPlanId = null; editingMemberId = null; editingTrainerId = null; currentTrainerId = null;
+    editingPlanId = null; editingMemberId = null; payingMemberId = null; editingTrainerId = null; currentTrainerId = null;
     plansPage = 1; membersPage = 1; trainersPage = 1; salesPage = 1; expensesPage = 1;
     memberStatusFilter = 'all'; saleDateFilter = 'recent'; expenseDateFilter = 'recent'; reportType = 'daily';
 
     const fnNames = [
       'openGymPlanModal', 'closeGymPlanModal', 'saveGymPlan', 'deleteGymPlan', 'renderGymPlans',
-      'openGymMemberModal', 'closeGymMemberModal', 'onGymMemberPlanChange', 'updateMemberExpiryPreview',
+      'openGymMemberModal', 'closeGymMemberModal', 'openGymMemberPayModal', 'closeGymMemberPayModal',
+      'submitGymMemberBalancePay', 'onGymMemberPlanChange', 'updateMemberExpiryPreview',
       'updateMemberUnpaidPreview', 'saveGymMember', 'deleteGymMember', 'checkInGymMember',
       'renewGymMember', 'setMemberStatusFilter', 'renderGymMembers',
       'openGymTrainerModal', 'closeGymTrainerModal', 'saveGymTrainer', 'deleteGymTrainer',
@@ -508,7 +546,6 @@ async function loadAllData(appState) {
 function addDaysToDateStr(dateStr, days) {
   const base = dateStr ? new Date(dateStr + 'T00:00:00') : new Date();
   const d = Math.max(1, parseInt(days, 10) || 1);
-  // 1 day pass expires same day (0 additional days); multi-day plans add (d - 1) days so 30 days starting Dec 1 ends Dec 30
   base.setDate(base.getDate() + (d - 1));
   return base.toISOString().split('T')[0];
 }
@@ -681,7 +718,7 @@ function renderGymPlans() {
 }
 
 // ═══════════════════════════════════════════
-// 👥 2 & 3. MEMBERS, EXPIRY, RENEW & CHECK-IN
+// 👥 2 & 3. MEMBERS, EXPIRY, RENEW, PAY UNPAID & CHECK-IN
 // ═══════════════════════════════════════════
 function populateMemberDropdowns() {
   const planSel = document.getElementById('gymMemberPlan');
@@ -745,6 +782,97 @@ function closeGymMemberModal() {
   editingMemberId = null;
 }
 
+function openGymMemberPayModal(memberId) {
+  const m = allMembers.find(x => x.id === memberId);
+  if (!m) return;
+  const unpaid = Math.max(0, Number(m.unpaidAmount) || 0);
+  if (unpaid <= 0.01) return showToast('ይህ አባል ቀሪ ክፍያ የለበትም', 'info');
+
+  payingMemberId = memberId;
+  document.getElementById('payModalMemberName').textContent = `👤 ${m.name}`;
+  document.getElementById('payModalPlanInfo').textContent = `🎟️ ${m.planName || 'Plan'} • ጠቅላላ: ${money(m.planPrice || 0)} ETB • የተከፈለ: ${money(m.paidAmount || 0)} ETB`;
+  document.getElementById('payModalUnpaidAmt').textContent = `${money(unpaid)} ETB`;
+  document.getElementById('payModalInputAmt').value = unpaid.toFixed(2);
+  document.getElementById('payModalDate').value = todayStr();
+  document.getElementById('payModalMethod').value = m.paymentType || 'cash';
+  document.getElementById(MEMBER_PAY_MODAL_ID)?.classList.add('open');
+}
+
+function closeGymMemberPayModal() {
+  document.getElementById(MEMBER_PAY_MODAL_ID)?.classList.remove('open');
+  payingMemberId = null;
+}
+
+async function submitGymMemberBalancePay() {
+  if (!payingMemberId) return;
+  const m = allMembers.find(x => x.id === payingMemberId);
+  if (!m) return;
+
+  const unpaid = Math.max(0, Number(m.unpaidAmount) || 0);
+  const payAmt = parseFloat(document.getElementById('payModalInputAmt').value);
+  const payDate = document.getElementById('payModalDate').value || todayStr();
+  const method = document.getElementById('payModalMethod').value || 'cash';
+
+  if (isNaN(payAmt) || payAmt <= 0) return showToast('ትክክለኛ የሚከፈል መጠን ያስገቡ', 'error');
+  if (payAmt > unpaid + 0.01) return showToast(`ከቀሪው ሂሳብ (${money(unpaid)} ETB) መብለጥ አይችልም`, 'error');
+
+  const newPaid = Math.round(((Number(m.paidAmount) || 0) + payAmt) * 100) / 100;
+  const newUnpaid = Math.max(0, Math.round((unpaid - payAmt) * 100) / 100);
+
+  try {
+    // 1. የአባሉን ቀሪ ሂሳብ ማዘመን
+    await updateDoc(doc(db, 'customers', m.id), {
+      paidAmount: newPaid,
+      unpaidAmount: newUnpaid
+    });
+
+    // 2. የተከፈለውን ገቢ በ Revenue / Sales ውስጥ መመዝገብ (ያለፈው ሽያጭ total ሳይደገም paidAmount ብቻ እንዲጨምር)
+    const trainerObj = allTrainers.find(t => t.id === m.trainerId || t.name === m.trainerName);
+    await addDoc(collection(db, 'sales'), {
+      tenantId: state.tenantId,
+      memberId: m.id,
+      customer: m.name,
+      customerPhone: m.phone || '',
+      stylist: trainerObj ? trainerObj.name : '',
+      date: payDate,
+      items: [{
+        id: m.planId || '',
+        name: `${m.planName || 'Membership'} (ቀሪ ክፍያ / Balance Paid)`,
+        basePrice: payAmt,
+        washPrice: 0,
+        hasWash: false,
+        price: payAmt,
+        qty: 1,
+        baseTotal: payAmt,
+        washTotal: 0,
+        total: payAmt,
+        stylistId: trainerObj ? trainerObj.id : '',
+        stylistName: trainerObj ? trainerObj.name : '',
+        stylistCommissionPct: 0,
+        stylistCommission: 0,
+        washerId: '',
+        washerName: '',
+        washerCommissionPct: 0,
+        washerCommission: 0
+      }],
+      total: payAmt,
+      paidAmount: payAmt,
+      unpaidAmount: 0,
+      totalCommission: 0,
+      paymentType: method,
+      branch: m.branch || 'Main',
+      status: 'completed',
+      isBalancePayment: true,
+      createdAt: serverTimestamp()
+    });
+
+    showToast(`✅ ${money(payAmt)} ETB ክፍያ ተመዝግቧል! ቀሪ: ${money(newUnpaid)} ETB`);
+    closeGymMemberPayModal();
+  } catch (e) {
+    showToast('❌ ስህተት: ' + e.message, 'error');
+  }
+}
+
 function onGymMemberPlanChange() {
   const planId = document.getElementById('gymMemberPlan')?.value;
   const plan = allPlans.find(p => p.id === planId);
@@ -773,12 +901,13 @@ function updateMemberUnpaidPreview() {
   if (el) el.textContent = `📝 Unpaid: ${money(unpaid)} ETB`;
 }
 
-async function recordGymRevenueSale({ memberName, phone, planName, planId, trainer, amount, paidAmount, paymentType, branch, dateStr, note }) {
+async function recordGymRevenueSale({ memberId, memberName, phone, planName, planId, trainer, amount, paidAmount, paymentType, branch, dateStr, note }) {
   const trPct = (trainer && trainer.commissionPct) ? (parseFloat(trainer.commissionPct) || 0) : 0;
   const trainerCommission = trainer ? (Math.round(amount * (trPct / 100) * 100) / 100) : 0;
 
   await addDoc(collection(db, 'sales'), {
     tenantId: state.tenantId,
+    memberId: memberId || '',
     customer: memberName,
     customerPhone: phone || '',
     stylist: trainer ? trainer.name : '',
@@ -858,7 +987,7 @@ async function saveGymMember() {
       await updateDoc(doc(db, 'customers', editingMemberId), memberPayload);
       showToast('✅ የአባል መረጃ ተሻሽሏል');
     } else {
-      await addDoc(collection(db, 'customers'), {
+      const docRef = await addDoc(collection(db, 'customers'), {
         ...memberPayload,
         checkInCount: 0,
         lastCheckIn: '',
@@ -866,6 +995,7 @@ async function saveGymMember() {
       });
       if (planPrice > 0) {
         await recordGymRevenueSale({
+          memberId: docRef.id,
           memberName: name,
           phone,
           planName,
@@ -912,6 +1042,7 @@ async function renewGymMember(memberId) {
     });
     if (price > 0) {
       await recordGymRevenueSale({
+        memberId: m.id,
         memberName: m.name,
         phone: m.phone,
         planName,
@@ -968,7 +1099,9 @@ function renderGymMembers() {
 
   let list = [...allMembers];
   if (branchFilter !== 'all') list = list.filter(m => (m.branch || 'Main') === branchFilter);
-  if (memberStatusFilter !== 'all') {
+  if (memberStatusFilter === 'unpaid') {
+    list = list.filter(m => (Number(m.unpaidAmount) || 0) > 0.01);
+  } else if (memberStatusFilter !== 'all') {
     list = list.filter(m => getMemberStatus(m).key === memberStatusFilter);
   }
   if (search) {
@@ -1007,11 +1140,12 @@ function renderGymMembers() {
             </div>
           </div>
           <div style="display:flex; flex-direction:column; gap:5px; align-items:flex-end;">
-            <div style="display:flex; gap:5px;">
+            <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
               <button onclick="window.checkInGymMember('${m.id}')" style="background:rgba(16,185,129,0.14); color:var(--success); border:none; border-radius:6px; padding:5px 9px; font-size:11.5px; font-weight:700; cursor:pointer;">✅ Check-in</button>
               <button onclick="window.renewGymMember('${m.id}')" style="background:rgba(59,130,246,0.14); color:var(--info); border:none; border-radius:6px; padding:5px 9px; font-size:11.5px; font-weight:700; cursor:pointer;">🔄 Renew</button>
             </div>
-            <div style="display:flex; gap:5px;">
+            <div style="display:flex; gap:5px; align-items:center;">
+              ${unpaid > 0.01 ? `<button onclick="window.openGymMemberPayModal('${m.id}')" style="background:rgba(245,158,11,0.18); color:var(--warning); border:none; border-radius:6px; padding:4px 9px; font-size:11.5px; font-weight:800; cursor:pointer;">💵 Pay</button>` : ''}
               <button onclick="window.openGymMemberModal('${m.id}')" style="background:rgba(148,163,184,0.15); color:var(--text-main); border:none; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">✏️</button>
               <button onclick="window.deleteGymMember('${m.id}', '${escJs(m.name)}')" style="background:rgba(239,68,68,0.12); color:var(--danger); border:none; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer;">🗑️</button>
             </div>
@@ -1096,6 +1230,7 @@ function getTrainerStats(trainerObj, monthVal = thisMonthStr()) {
   const logs = [];
 
   monthSales.forEach(sale => {
+    if (sale.isBalancePayment) return;
     (sale.items || []).forEach(item => {
       const matched = (item.stylistId && item.stylistId === trainerObj.id) ||
         (!item.stylistId && item.stylistName && item.stylistName.toLowerCase() === trainerObj.name.toLowerCase());
