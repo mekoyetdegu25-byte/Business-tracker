@@ -679,6 +679,8 @@ body.dark-mode .h-btn {
 
 .panels {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   padding: 18px 20px;
   overflow-y: auto;
   width: calc(100% - 235px);
@@ -1211,7 +1213,7 @@ body.dark-mode .status-delivered { color: #34d399; }
 
 @media (max-width: 768px) {
   .tabs { display: none !important; }
-  .panels { width: 100% !important; padding: 10px 14px 92px 14px !important; }
+  .panels { width: 100% !important; display: flex !important; flex-direction: column !important; padding: 10px 14px 92px 14px !important; }
   header { padding: 10px 14px 4px !important; height: 64px !important; }
   .h-avatar { width: 44px !important; height: 44px !important; }
   .h-title { font-size: 17px !important; max-width: 155px !important; }
