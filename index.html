@@ -217,7 +217,15 @@
     return null;
   }
 
+  function ensureHeaderLogo() {
+    const avatarEl = document.getElementById('hdrUserInitial');
+    if (avatarEl && !avatarEl.querySelector('img')) {
+      avatarEl.innerHTML = '<img src="logo.png" alt="HY" style="width:100%; height:100%; object-fit:cover; border-radius:50%;">';
+    }
+  }
+
   function enhanceMobileHomeLayout() {
+    ensureHeaderLogo();
     const mobileHome = document.getElementById('panelMobileHome');
     if (!mobileHome) return;
 
@@ -345,50 +353,61 @@
 
     banner.appendChild(textSpan);
     banner.appendChild(renewBtn);
-    const anchor = document.querySelector('#mainApp .main-content-wrapper') || document.body;
-    anchor.insertBefore(banner, anchor.firstChild);
+    const panelsEl = document.getElementById('modulePanels');
+    if (panelsEl) {
+      banner.style.margin = '0 0 12px 0';
+      banner.style.flexShrink = '0';
+      panelsEl.insertBefore(banner, panelsEl.firstChild);
+    } else {
+      const anchor = document.querySelector('#mainApp .main-content-wrapper') || document.body;
+      anchor.insertBefore(banner, anchor.firstChild);
+    }
     return banner;
+  }
+
+  function isAccountActiveAndExpired(expiryDateStr) {
+    if (!expiryDateStr) return false;
+    const tenant = window.state?.tenantData || window.tenantData || window.currentTenant || {};
+    const status = String(tenant.status || tenant.accountStatus || tenant.subscriptionStatus || '').toLowerCase().trim();
+    if (status && ['suspended', 'blocked', 'inactive', 'disabled', 'expired'].includes(status)) {
+      return false;
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const exp = new Date(expiryDateStr);
+    exp.setHours(0, 0, 0, 0);
+    if (isNaN(exp.getTime())) return false;
+    return exp.getTime() < today.getTime();
   }
 
   window.renderExpiryNotification = function(expiryDateStr) {
     const banner = createExpiryBannerIfMissing();
     const textEl = document.getElementById('expiryAlertText');
     if (!banner || !textEl) return;
-    if (!expiryDateStr) { banner.style.display = 'none'; return; }
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const exp = new Date(expiryDateStr); exp.setHours(0, 0, 0, 0);
-    if (isNaN(exp.getTime())) { banner.style.display = 'none'; return; }
-    const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
-    if (diffDays > 7) { banner.style.display = 'none'; return; }
-    banner.style.display = 'flex';
-    if (diffDays < 0) {
-      banner.style.background = 'rgba(239, 68, 68, 0.14)';
-      banner.style.border = '1px solid #ef4444';
-      banner.style.color = '#ef4444';
-      textEl.textContent = '🚨 የደንበኝነት ጊዜዎ ከ ' + Math.abs(diffDays) + ' ቀን በፊት (' + expiryDateStr + ') አልፏል!';
-    } else if (diffDays === 0) {
-      banner.style.background = 'rgba(234, 179, 8, 0.18)';
-      banner.style.border = '1px solid #eab308';
-      banner.style.color = '#b45309';
-      textEl.textContent = '⚠️ የደንበኝነት ጊዜዎ ዛሬ (' + expiryDateStr + ') ያበቃል!';
-    } else {
-      banner.style.background = 'rgba(234, 179, 8, 0.14)';
-      banner.style.border = '1px solid #eab308';
-      banner.style.color = '#b45309';
-      textEl.textContent = '⏳ የደንበኝነት ጊዜዎ በ ' + diffDays + ' ቀን ውስጥ (' + expiryDateStr + ') ያበቃል!';
+
+    if (!isAccountActiveAndExpired(expiryDateStr)) {
+      banner.style.display = 'none';
+      return;
     }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const exp = new Date(expiryDateStr);
+    exp.setHours(0, 0, 0, 0);
+    const diffDays = Math.max(1, Math.ceil((today - exp) / (1000 * 60 * 60 * 24)));
+
+    banner.style.display = 'flex';
+    banner.style.background = 'rgba(239, 68, 68, 0.14)';
+    banner.style.border = '1px solid #ef4444';
+    banner.style.color = '#ef4444';
+    textEl.textContent = '🚨 አካውንቱ Active ሆኖ ግን የደንበኝነት ጊዜው ከ ' + diffDays + ' ቀን በፊት (' + expiryDateStr + ') Expired ሆኗል!';
   };
 
   function runEnhancements() {
     enhanceMobileHomeLayout();
-    const exp = window.state?.tenantData?.expiryDate || window.tenantData?.expiryDate;
-    if (exp) {
-      window.renderExpiryNotification(exp);
-    } else {
-      const mainApp = document.getElementById('mainApp');
-      const match = (mainApp?.innerText || '').match(/\b(20\d{2}-\d{2}-\d{2})\b/);
-      if (match && match[1]) window.renderExpiryNotification(match[1]);
-    }
+    const tenant = window.state?.tenantData || window.tenantData || window.currentTenant || {};
+    const exp = tenant.expiryDate || null;
+    window.renderExpiryNotification(exp);
   }
 
   function scheduleRun() {
