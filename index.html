@@ -22,8 +22,8 @@
   <div style="width:92px; height:92px; border-radius:50%; overflow:hidden; border:3px solid #E6B928; box-shadow:0 10px 24px rgba(31,36,45,0.16); margin-bottom:12px;">
     <img src="logo.png" alt="HY Logo" style="width:100%; height:100%; object-fit:cover;">
   </div>
-  <div style="font-size:26px; font-weight:900; letter-spacing:-0.4px;">Hani<span style="color:#E6B928;">Tech</span></div>
-  <div class="splash-sub" id="splashSub" style="margin-top:4px; font-size:11px; letter-spacing:2px; opacity:0.8; font-weight:700;">BUSINESS MANAGER</div>
+  <div style="font-size:26px; font-weight:900; letter-spacing:-0.4px; color:#1F242D;">Hani<span style="color:#B88910;">Tech</span></div>
+  <div class="splash-sub" id="splashSub" style="margin-top:4px; font-size:11px; letter-spacing:2px; opacity:0.8; color:#64748b;">BUSINESS MANAGER</div>
   <div class="splash-loader" style="margin-top:18px;"></div>
 </div>
 
@@ -40,20 +40,20 @@
 </div>
 
 <!-- ═══════════════════════════════════════════
-     LOGIN SCREEN (Brand-Matched Design)
+     LOGIN SCREEN (7276.png Left Screen)
      ═══════════════════════════════════════════ -->
 <div id="loginScreen" class="hidden">
   <!-- Top Gold & Silver Wave -->
   <svg class="hy-login-wave-top" viewBox="0 0 1440 240" preserveAspectRatio="none">
-    <path fill="#F4F6F9" d="M0,0 L1440,0 L1440,125 C1120,210 680,195 360,95 C190,45 80,55 0,110 Z"></path>
+    <path fill="#e2e8f0" d="M0,0 L1440,0 L1440,125 C1120,210 680,195 360,95 C190,45 80,55 0,110 Z"></path>
     <path fill="#8E98A5" opacity="0.55" d="M0,0 L1440,0 L1440,85 C1060,175 640,150 280,55 C140,18 60,25 0,65 Z"></path>
     <path fill="#E6B928" d="M0,0 L760,0 C540,95 270,135 0,155 Z"></path>
   </svg>
 
-  <!-- Bottom Gold, Silver Wave -->
+  <!-- Bottom Gold, Silver & Skyline Wave -->
   <svg class="hy-login-wave-bottom" viewBox="0 0 1440 220" preserveAspectRatio="none">
-    <path fill="#E2E8F0" opacity="0.65" d="M0,95 C380,25 880,155 1440,55 L1440,220 L0,220 Z"></path>
-    <path fill="#8E98A5" opacity="0.45" d="M0,130 C460,65 920,175 1440,85 L1440,220 L0,220 Z"></path>
+    <path fill="#cbd5e1" opacity="0.65" d="M0,95 C380,25 880,155 1440,55 L1440,220 L0,220 Z"></path>
+    <path fill="#64748b" opacity="0.45" d="M0,130 C460,65 920,175 1440,85 L1440,220 L0,220 Z"></path>
     <path fill="#E6B928" d="M0,150 C420,90 940,195 1440,115 L1440,220 L0,220 Z"></path>
   </svg>
 
@@ -110,12 +110,12 @@
 </div>
 
 <!-- ═══════════════════════════════════════════
-     MAIN APP
+     MAIN APP (7276.png Right Screen)
      ═══════════════════════════════════════════ -->
 <div id="mainApp">
   <svg class="hy-top-wave" viewBox="0 0 1440 160" preserveAspectRatio="none">
     <path fill="#E6B928" opacity="0.45" d="M0,0 L1440,0 L1440,70 C1050,145 560,120 0,35 Z"></path>
-    <path fill="#F4F6F9" opacity="0.55" d="M720,0 L1440,0 L1440,95 C1150,130 900,85 720,0 Z"></path>
+    <path fill="#e2e8f0" opacity="0.55" d="M720,0 L1440,0 L1440,95 C1150,130 900,85 720,0 Z"></path>
   </svg>
 
   <!-- HEADER -->
@@ -125,7 +125,7 @@
         <img src="logo.png" alt="HY" style="width:100%; height:100%; object-fit:cover; border-radius:50%;">
       </div>
       <div class="h-info">
-        <div class="h-title" id="hdrBusinessName">Hani<span style="color:#E6B928;">Tech</span></div>
+        <div class="h-title" id="hdrBusinessName">Hani<span style="color:#B88910;">Tech</span></div>
         <div class="h-email" id="hdrUserEmail">Business Manager</div>
         <div id="mobileHeaderTitle" onclick="toggleModernMenu()">
           <span id="currentMobileTabTitle">Home</span>
@@ -159,7 +159,9 @@
   </div>
 </div>
 
-<!-- GLOBAL MODAL CONTAINER & TOAST HOST -->
+<!-- ═══════════════════════════════════════════
+     GLOBAL MODAL CONTAINER & TOAST HOST
+     ═══════════════════════════════════════════ -->
 <div id="globalModalContainer"></div>
 <div id="toastHost"></div>
 
@@ -168,7 +170,7 @@
     var splash = document.getElementById('splashScreen');
     if (splash && splash.style.display !== 'none') {
       splash.innerHTML = '<div style="padding:20px; text-align:center; color:#1F242D; font-family:sans-serif;">' +
-        '<h2 style="color:#EF4444; margin-bottom:10px;">⚠️ ስህተት ተፈጥሯል</h2>' +
+        '<h2 style="color:#ef4444; margin-bottom:10px;">⚠️ ስህተት ተፈጥሯል</h2>' +
         '<p style="background:#fff; padding:10px; border-radius:8px; font-size:12px; word-wrap:break-word;">' +
         (e.message || 'Unknown error') + '</p></div>';
     }
@@ -189,7 +191,7 @@
 </script>
 <script type="module" src="js/core.js"></script>
 
-<!-- WELCOME BANNER, SUMMARY & QUICK ACTIONS ENHANCER -->
+<!-- WELCOME BANNER, SUMMARY & QUICK ACTIONS ENHANCER (7276.png Layout) -->
 <script>
 (function() {
   let scanTimer = null;
@@ -290,6 +292,7 @@
       if (tBal) tBal.textContent = nums.balance;
     }
 
+    // Hide raw legacy summary box once custom summary card is rendered
     const legacySummary = mobileHome.querySelector('.mobile-summary-card');
     if (legacySummary && sumCard) {
       legacySummary.style.display = 'none';
@@ -325,10 +328,10 @@
       'padding:6px 12px',
       'font-size:12px',
       'border-radius:8px',
-      'background:linear-gradient(180deg,#FCD23A 0%,#E6B928 100%)',
+      'background:linear-gradient(135deg,#FCD23A 0%,#E6B928 100%)',
       'color:#1F242D',
       'cursor:pointer',
-      'border:1px solid #B88910',
+      'border:none',
       'font-weight:800'
     ].join(';');
 
@@ -395,8 +398,8 @@
 
     banner.style.display = 'flex';
     banner.style.background = 'rgba(239, 68, 68, 0.14)';
-    banner.style.border = '1px solid #EF4444';
-    banner.style.color = '#EF4444';
+    banner.style.border = '1px solid #ef4444';
+    banner.style.color = '#ef4444';
     textEl.textContent = '🚨 አካውንቱ Active ሆኖ ግን የደንበኝነት ጊዜው ከ ' + diffDays + ' ቀን በፊት (' + expiryDateStr + ') Expired ሆኗል!';
   };
 
