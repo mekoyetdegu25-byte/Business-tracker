@@ -40,77 +40,122 @@
 </div>
 
 <!-- ═══════════════════════════════════════════
-     LOGIN SCREEN (7276.png Left Screen)
+     LOGIN SCREEN (Based on the provided Image)
      ═══════════════════════════════════════════ -->
 <div id="loginScreen" class="hidden">
-  <!-- Top Gold & Silver Wave -->
-  <svg class="hy-login-wave-top" viewBox="0 0 1440 240" preserveAspectRatio="none">
-    <path fill="#e2e8f0" d="M0,0 L1440,0 L1440,125 C1120,210 680,195 360,95 C190,45 80,55 0,110 Z"></path>
-    <path fill="#8E98A5" opacity="0.55" d="M0,0 L1440,0 L1440,85 C1060,175 640,150 280,55 C140,18 60,25 0,65 Z"></path>
-    <path fill="#E6B928" d="M0,0 L760,0 C540,95 270,135 0,155 Z"></path>
-  </svg>
+  
+  <!-- Top Silver & Gold Ribbon -->
+  <div class="hy-bg-wave-top">
+    <svg viewBox="0 0 1440 300" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="silverGradTop" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ffffff" />
+          <stop offset="40%" stop-color="#e2e8f0" />
+          <stop offset="100%" stop-color="#94a3b8" />
+        </linearGradient>
+        <linearGradient id="goldGradTop" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#FCD23A" />
+          <stop offset="50%" stop-color="#E6B928" />
+          <stop offset="100%" stop-color="#B88910" />
+        </linearGradient>
+      </defs>
+      <!-- Main Silver Ribbon -->
+      <path d="M0,0 L1440,0 L1440,80 C1100,160 700,100 400,40 C200,0 80,10 0,60 Z" fill="url(#silverGradTop)" opacity="0.9"/>
+      <!-- Gold Trim Line -->
+      <path d="M0,60 C80,10 200,0 400,40 C700,100 1100,160 1440,80 L1440,95 C1100,175 700,115 400,55 C200,15 80,25 0,75 Z" fill="url(#goldGradTop)"/>
+      <path d="M0,75 C80,25 200,15 400,55 C700,115 1100,175 1440,95 L1440,100 C1100,180 700,120 400,60 C200,20 80,30 0,80 Z" fill="#ffffff" opacity="0.6"/>
+    </svg>
+  </div>
 
-  <!-- Bottom Gold, Silver & Skyline Wave -->
-  <svg class="hy-login-wave-bottom" viewBox="0 0 1440 220" preserveAspectRatio="none">
-    <path fill="#cbd5e1" opacity="0.65" d="M0,95 C380,25 880,155 1440,55 L1440,220 L0,220 Z"></path>
-    <path fill="#64748b" opacity="0.45" d="M0,130 C460,65 920,175 1440,85 L1440,220 L0,220 Z"></path>
-    <path fill="#E6B928" d="M0,150 C420,90 940,195 1440,115 L1440,220 L0,220 Z"></path>
-  </svg>
+  <!-- Bottom Silver & Gold Ribbon -->
+  <div class="hy-bg-wave-bottom">
+    <svg viewBox="0 0 1440 300" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="silverGradBottom" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#94a3b8" />
+          <stop offset="60%" stop-color="#e2e8f0" />
+          <stop offset="100%" stop-color="#ffffff" />
+        </linearGradient>
+        <linearGradient id="goldGradBottom" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#B88910" />
+          <stop offset="50%" stop-color="#E6B928" />
+          <stop offset="100%" stop-color="#FCD23A" />
+        </linearGradient>
+      </defs>
+      <path d="M0,200 C300,120 800,240 1440,120 L1440,130 C800,250 300,130 0,210 Z" fill="#ffffff" opacity="0.6"/>
+      <path d="M0,210 C300,130 800,250 1440,130 L1440,145 C800,265 300,145 0,225 Z" fill="url(#goldGradBottom)"/>
+      <path d="M0,225 C300,145 800,265 1440,145 L1440,300 L0,300 Z" fill="url(#silverGradBottom)" opacity="0.9"/>
+    </svg>
+  </div>
 
   <div class="login-shell">
+    <!-- Logo -->
     <div class="login-logo">
-      <div class="login-logo-icon" id="loginLogoIcon">
-        <img src="logo.png" alt="HY Logo" style="width:100%; height:100%; object-fit:cover; border-radius:50%;">
+      <div class="login-logo-icon">
+        <img src="logo.png" alt="HY Logo" style="width:100%; height:100%; object-fit:contain; padding:10px;">
       </div>
     </div>
 
-    <h1 class="login-title" id="loginTitle">Hani<span class="hy-tech-gold">Tech</span></h1>
+    <!-- Title -->
+    <h1 class="login-title">Hani<span class="hy-tech-silver">Tech</span></h1>
     <div class="login-subtitle-row">
-      <p class="login-subtitle" id="loginSubtitle">BUSINESS MANAGER</p>
+      <p class="login-subtitle">BUSINESS MANAGER</p>
     </div>
 
+    <!-- Login Box -->
     <div class="login-box">
       <div id="loginError"></div>
 
+      <!-- Email Field -->
       <div class="hy-pill-field">
-        <div class="hy-field-badge">✉️</div>
+        <div class="hy-field-badge">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+        </div>
         <div class="hy-field-inner">
           <label class="hy-field-label" for="email">Email Address</label>
           <input type="email" id="email" placeholder="your@business.com" autocomplete="off">
         </div>
       </div>
 
+      <!-- Password Field -->
       <div class="hy-pill-field">
-        <div class="hy-field-badge">🔒</div>
+        <div class="hy-field-badge">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+        </div>
         <div class="hy-field-inner">
           <label class="hy-field-label" for="password">Password</label>
           <input type="password" id="password" placeholder="••••••••" autocomplete="current-password">
         </div>
-        <button type="button" class="hy-eye-btn" id="hyLoginEyeBtn" onclick="hyToggleLoginPass()" aria-label="Toggle Password">👁️</button>
+        <button type="button" class="hy-eye-btn" id="hyLoginEyeBtn" onclick="hyToggleLoginPass()" aria-label="Toggle Password">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+        </button>
       </div>
 
+      <!-- Sign In Button -->
       <button class="btn-login" id="loginBtn" onclick="login()">
-        <span>↪</span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
         <span>Sign In</span>
       </button>
 
       <div class="hy-or-divider"><span>OR</span></div>
 
+      <!-- Forgot Password -->
       <div class="hy-forgot-pill" onclick="document.getElementById('hyForgotTrigger')?.click()">
-        <span>🔑</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px; color: #64748b;"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
         <a id="hyForgotTrigger" href="#" onclick="forgotPassword(event)">Forgot Password?</a>
       </div>
     </div>
 
+    <!-- Tagline -->
     <div class="hy-login-tagline">
-      Manage Your Business Smarter &amp; Easier
-      <div class="hy-login-underline"></div>
+      Manage Your Business Smarter & Easier<br>
+      <span style="font-family: 'Nyala', 'Abyssinica SIL', sans-serif; font-size: 14px; font-weight: 700; margin-top: 6px; display: inline-block;">ንግድዎን ያስምሩ! ትርፍዎን ያሳድጉ!</span>
     </div>
   </div>
 </div>
 
 <!-- ═══════════════════════════════════════════
-     MAIN APP (7276.png Right Screen)
+     MAIN APP (Keep as is)
      ═══════════════════════════════════════════ -->
 <div id="mainApp">
   <svg class="hy-top-wave" viewBox="0 0 1440 160" preserveAspectRatio="none">
@@ -182,10 +227,10 @@
     if (!inp) return;
     if (inp.type === 'password') {
       inp.type = 'text';
-      if (btn) btn.textContent = '🙈';
+      if (btn) btn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
     } else {
       inp.type = 'password';
-      if (btn) btn.textContent = '👁️';
+      if (btn) btn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
     }
   };
 </script>
