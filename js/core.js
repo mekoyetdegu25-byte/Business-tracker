@@ -133,7 +133,7 @@ onAuthStateChanged(auth, async (user) => {
     document.getElementById('blockScreen').classList.add('hidden');
     
     const btn = document.getElementById('loginBtn');
-    if (btn) { btn.disabled = false; btn.textContent = '🔓 Sign In'; }
+    if (btn) { btn.disabled = false; btn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg><span>Sign In</span>'; }
     document.getElementById('email').value = '';
     document.getElementById('password').value = '';
     
@@ -198,16 +198,34 @@ async function loadUserAndTenant(user) {
     }
     state.module = module;
 
-    // 5. የራስጌ መረጃዎችን ማሳየት
-    document.getElementById('hdrBusinessName').textContent = tenant.name || 'Business';
-    document.getElementById('hdrUserEmail').textContent = user.email;
-    document.getElementById('hdrUserInitial').textContent = (user.email || 'U').charAt(0).toUpperCase();
+    // 5. የራስጌ መረጃዎችን ማሳየት (ከስህተት ነፃ ለማድረግ የተስተካከለ)
+    const bizNameEl = document.getElementById('hdrBusinessName');
+    if (bizNameEl) bizNameEl.textContent = tenant.name || 'Business';
+    
+    const userEmailEl = document.getElementById('hdrUserEmail');
+    if (userEmailEl) userEmailEl.textContent = user.email;
+    
+    const userInitialEl = document.getElementById('hdrUserInitial');
+    if (userInitialEl) {
+      // ምስል (img) ካለው አይነካው፣ አለበለዚያ የፊደል ፊት ለፊት አሳይ
+      if (!userInitialEl.querySelector('img')) {
+        userInitialEl.textContent = (user.email || 'U').charAt(0).toUpperCase();
+      }
+    }
+    
     const roleMap = { owner: '👑 Owner', manager: '🎯 Manager', employee: '👤 Employee' };
-    document.getElementById('hdrRoleBadge').textContent = roleMap[state.role] || 'User';
+    const roleBadgeEl = document.getElementById('hdrRoleBadge');
+    if (roleBadgeEl) roleBadgeEl.textContent = roleMap[state.role] || 'User';
 
-    // 6. ገጽታ (Theme) ማስተካከል
-    document.getElementById('loginLogoIcon').textContent = module.icon || '⚡';
-    document.getElementById('loginSubtitle').textContent = (module.name || 'BUSINESS').toUpperCase();
+    // 6. ገጽታ (Theme) ማስተካከል (ስህተት እንዳይፈጥር የተስተካከለ)
+    const logoIconEl = document.getElementById('loginLogoIcon');
+    if (logoIconEl && !logoIconEl.querySelector('img')) {
+      logoIconEl.textContent = module.icon || '⚡';
+    }
+    
+    const subTitleEl = document.getElementById('loginSubtitle');
+    if (subTitleEl) subTitleEl.textContent = (module.name || 'BUSINESS').toUpperCase();
+    
     document.body.setAttribute('data-module', state.businessType);
     
     if (tenant.darkMode) document.body.classList.add('dark-mode');
