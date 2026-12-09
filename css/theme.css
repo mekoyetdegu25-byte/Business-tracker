@@ -1244,3 +1244,22 @@ body.dark-mode .status-delivered { color: #34d399; }
   #panel8.active > #extraSettingsSectionsMount { display: contents !important; }
   #panel8.active .card:has(> div[id^="body_"][style*="display: block"]) { grid-column: 1 / -1; }
 }
+
+/* ─── LOGIN LOGO PATCH (ሎጎው ክብ እንዲሆን) ─── */
+.login-logo-icon {
+  padding: 0 !important; /* የነበረውን ክፍተት አስወግድ */
+  overflow: hidden !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #ffffff !important; /* ነጭ ዳራ */
+}
+
+.login-logo-icon img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important; /* ምስሉ ሳይቆረጥ እንዲገባ */
+  border-radius: 50% !important;
+  display: block !important;
+}
