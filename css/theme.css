@@ -1264,15 +1264,12 @@ body.dark-mode .status-delivered { color: #34d399; }
   display: block !important;
 }
 
+/* የጎደሉትን ቀለም/ተለዋዋጭ እሴቶች ብቻ ማሟያ (layout አይነካም) */
 :root {
   --success: #16a34a;
   --danger: #dc2626;
   --info: #2563eb;
   --warning: #d97706;
-  --radius: 14px;
-  --shadow: 0 8px 24px rgba(31, 36, 45, 0.08);
-  --shadow-lg: 0 24px 54px rgba(31, 36, 45, 0.16);
-  --input-bg: #f8fafc;
 }
 
 body.dark-mode {
@@ -1282,15 +1279,25 @@ body.dark-mode {
   --warning: #f59e0b;
 }
 
-/* Pay / Record / Sale / Complete Order አዝራሮች እና ፎርሞች እንዳይጠፉ ወይም እንዳይደበዝዙ */
-.pos-cart-footer .btn,
+/* Pay / Record / Sale / Complete Order እንዲታዩ ብቻ */
 .payment-form,
+.pos-cart-footer .btn,
 .payment-form .btn,
-button[onclick*="pay" i],
-button[onclick*="record" i],
-button[onclick*="sale" i],
-button[onclick*="order" i] {
+[onclick*="pay" i],
+[onclick*="record" i],
+[onclick*="sale" i],
+[onclick*="order" i] {
   display: inline-flex;
   visibility: visible;
   opacity: 1;
+}
+
+.pos-cart-footer .btn,
+.payment-form .btn {
+  display: flex;
+  width: 100%;
+}
+
+.payment-form {
+  display: block;
 }
