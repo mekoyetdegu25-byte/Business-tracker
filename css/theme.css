@@ -1301,3 +1301,25 @@ body.dark-mode {
 .payment-form {
   display: block;
 }
+
+@media (max-width: 768px) {
+  body,
+  #mainApp {
+    height: auto !important;
+    min-height: 100vh !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+
+  .main-content-wrapper,
+  .tabs-wrapper,
+  .panels {
+    overflow: visible !important;
+    height: auto !important;
+    padding-bottom: 105px !important;
+  }
+
+  .qa-grid {
+    margin-bottom: 12px !important;
+  }
+}
