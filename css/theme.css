@@ -1263,3 +1263,34 @@ body.dark-mode .status-delivered { color: #34d399; }
   border-radius: 50% !important;
   display: block !important;
 }
+
+:root {
+  --success: #16a34a;
+  --danger: #dc2626;
+  --info: #2563eb;
+  --warning: #d97706;
+  --radius: 14px;
+  --shadow: 0 8px 24px rgba(31, 36, 45, 0.08);
+  --shadow-lg: 0 24px 54px rgba(31, 36, 45, 0.16);
+  --input-bg: #f8fafc;
+}
+
+body.dark-mode {
+  --success: #22c55e;
+  --danger: #ef4444;
+  --info: #3b82f6;
+  --warning: #f59e0b;
+}
+
+/* Pay / Record / Sale / Complete Order አዝራሮች እና ፎርሞች እንዳይጠፉ ወይም እንዳይደበዝዙ */
+.pos-cart-footer .btn,
+.payment-form,
+.payment-form .btn,
+button[onclick*="pay" i],
+button[onclick*="record" i],
+button[onclick*="sale" i],
+button[onclick*="order" i] {
+  display: inline-flex;
+  visibility: visible;
+  opacity: 1;
+}
