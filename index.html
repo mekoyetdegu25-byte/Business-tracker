@@ -245,6 +245,11 @@
 (function() {
   let scanTimer = null;
 
+  function parseNum(str) {
+    const n = parseFloat(String(str || '0').replace(/,/g, ''));
+    return isNaN(n) ? 0 : n;
+  }
+
   function formatMoney(v) {
     const n = Number(v);
     if (isNaN(n)) return '0.00';
@@ -254,7 +259,26 @@
   function extractNumbersFromMobileHome() {
     const mobileHome = document.getElementById('panelMobileHome');
     if (!mobileHome) return null;
-    const text = mobileHome.innerText || '';
+
+    const sEl = document.getElementById('mobTodaySales');
+    const eEl = document.getElementById('mobTodayExpenses');
+    const pEl = document.getElementById('mobTodayProfit');
+
+    if (sEl && eEl) {
+      const salesVal = parseNum(sEl.textContent);
+      const expVal = parseNum(eEl.textContent);
+      const profVal = pEl && pEl.textContent.trim() !== ''
+        ? parseNum(pEl.textContent)
+        : (salesVal - expVal);
+      return {
+        income: formatMoney(salesVal),
+        expense: formatMoney(expVal),
+        balance: formatMoney(profVal)
+      };
+    }
+
+    const legacy = mobileHome.querySelector('.mobile-summary-card');
+    const text = (legacy ? legacy.innerText : mobileHome.innerText) || '';
     const vals = text.match(/-?\d[\d,]*\.\d{2}/g);
     if (vals && vals.length >= 2) {
       return {
@@ -302,7 +326,7 @@
       if (nameEl) nameEl.textContent = displayName;
     }
 
-    // 2. Summary Card (3 tiles: Total Income, Total Expense, Balance)
+    // 2. Summary Card (3 tiles: Total Income / Sales, Total Expense, Balance / Profit)
     const nums = extractNumbersFromMobileHome();
     let sumCard = document.getElementById('hySummarySummaryCard');
     if (!sumCard && nums) {
@@ -311,24 +335,24 @@
       sumCard.className = 'hy-summary-card';
       sumCard.innerHTML =
         '<div class="hy-summary-head">' +
-          '<div class="hy-summary-title">📊 H\'s Summary</div>' +
-          '<span class="hy-period-pill">This Month ▾</span>' +
+          '<div class="hy-summary-title">📅 Today\'s Summary</div>' +
+          '<span class="hy-period-pill">Today ▾</span>' +
         '</div>' +
         '<div class="hy-summary-tiles">' +
           '<div class="hy-stat-tile">' +
             '<div class="hy-stat-icon">💰</div>' +
             '<div class="hy-stat-val" id="hyTileIncome">' + nums.income + '</div>' +
-            '<div class="hy-stat-lbl">Total Income</div>' +
+            '<div class="hy-stat-lbl">Sales</div>' +
           '</div>' +
           '<div class="hy-stat-tile">' +
             '<div class="hy-stat-icon">👛</div>' +
             '<div class="hy-stat-val" id="hyTileExpense">' + nums.expense + '</div>' +
-            '<div class="hy-stat-lbl">Total Expense</div>' +
+            '<div class="hy-stat-lbl">Expenses</div>' +
           '</div>' +
           '<div class="hy-stat-tile">' +
             '<div class="hy-stat-icon">🤝</div>' +
             '<div class="hy-stat-val" id="hyTileBalance">' + nums.balance + '</div>' +
-            '<div class="hy-stat-lbl">Balance</div>' +
+            '<div class="hy-stat-lbl">Profit</div>' +
           '</div>' +
         '</div>';
       banner.insertAdjacentElement('afterend', sumCard);
@@ -341,7 +365,7 @@
       if (tBal) tBal.textContent = nums.balance;
     }
 
-    // Hide raw legacy summary box once custom summary card is rendered
+    // Keep legacy summary hidden only when the enhanced summary card is synced
     const legacySummary = mobileHome.querySelector('.mobile-summary-card');
     if (legacySummary && sumCard) {
       legacySummary.style.display = 'none';
