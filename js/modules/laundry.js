@@ -1,6 +1,6 @@
 // js/modules/laundry.js
 import { db } from '../firebase.js';
-import { collection, addDoc, query, where, serverTimestamp, doc, updateDoc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js";
+import { collection, addDoc, query, where, serverTimestamp, doc, updateDoc, setDoc, deleteDoc, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js";
 import { state, esc, escJs, money, todayStr, thisMonthStr, thisYearStr, showToast } from '../core.js';
 
 // ═══════════════════════════════════════════
@@ -15,6 +15,8 @@ let cart = [];
 let editingServiceId = null;
 let editingCustomerName = null;
 let currentCustomerName = null;
+let editingOrderId = null;
+let editingExpenseId = null;
 
 let servicePage = 1, ordersPage = 1, customersPage = 1, expensesPage = 1;
 let servicePerPage = 10, ordersPerPage = 10, customersPerPage = 10, expensesPerPage = 10;
@@ -30,6 +32,8 @@ let unsubBranches = null, unsubServices = null, unsubSales = null, unsubExpenses
 const SERVICE_MODAL_ID = 'serviceModal';
 const PROFILE_MODAL_ID = 'customerProfileModal';
 const EDIT_CUST_MODAL_ID = 'editCustomerModal';
+const EDIT_ORDER_MODAL_ID = 'editOrderModal';
+const EDIT_EXPENSE_MODAL_ID = 'editExpenseModal';
 
 const LAUNDRY_MODALS_HTML = `
 <div class="modal-overlay" id="${SERVICE_MODAL_ID}">
@@ -85,6 +89,58 @@ const LAUNDRY_MODALS_HTML = `
     </div>
   </div>
 </div>
+
+<div class="modal-overlay" id="${EDIT_ORDER_MODAL_ID}">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>✏️ Edit Order</h3>
+      <button class="modal-close" onclick="window.closeEditOrderModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="field-label" style="margin-top:0;">👤 Customer *</label>
+      <input type="text" id="editOrderCustomer" placeholder="Customer name">
+      <label class="field-label">📞 Phone</label>
+      <input type="text" id="editOrderPhone" placeholder="+251...">
+      <label class="field-label">📅 Pickup Date</label>
+      <input type="date" id="editOrderPickup">
+      <label class="field-label">💳 Payment Type</label>
+      <select id="editOrderPaymentType">
+        <option value="cash">💵 Cash</option>
+        <option value="transfer">🏦 Transfer</option>
+      </select>
+      <label class="field-label">📦 Status</label>
+      <select id="editOrderStatus">
+        <option value="processing">🟡 Processing</option>
+        <option value="delivered">🟢 Delivered</option>
+      </select>
+      <label class="field-label">💰 Total (ETB) *</label>
+      <input type="number" id="editOrderTotal" step="any">
+      <label class="field-label">✅ Paid Amount (ETB)</label>
+      <input type="number" id="editOrderPaid" step="any">
+      <button class="btn btn-success" onclick="window.saveEditedOrder()" style="margin-top:14px;">💾 Update Order</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="${EDIT_EXPENSE_MODAL_ID}">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>✏️ Edit Expense</h3>
+      <button class="modal-close" onclick="window.closeEditExpenseModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="field-label" style="margin-top:0;">📁 Category *</label>
+      <input list="expenseCategoryList" id="editExpCategory" placeholder="Category">
+      <label class="field-label">💰 Amount (ETB) *</label>
+      <input type="number" id="editExpAmount" step="any">
+      <label class="field-label">📅 Date *</label>
+      <input type="date" id="editExpDate">
+      <label class="field-label">📝 Note</label>
+      <input type="text" id="editExpNote" placeholder="Additional details...">
+      <button class="btn btn-success" onclick="window.saveEditedExpense()" style="margin-top:14px;">💾 Update Expense</button>
+    </div>
+  </div>
+</div>
 `;
 
 // ═══════════════════════════════════════════
@@ -99,7 +155,6 @@ export const LaundryModule = {
     { id: 'panel3', label: 'Orders', icon: '📜' },
     { id: 'panelCustomers', label: 'Customers', icon: '👥' },
     { id: 'panel8', label: 'More', icon: '⚙️' },
-    // ከዚህ በታች ያሉት በሞባይል ማውጫ ላይ አይታዩም (slice(0, 5))
     { id: 'panel1', label: 'Price List', icon: '🏷️' },
     { id: 'panel6', label: 'Reports', icon: '📊' },
     { id: 'panel4', label: 'Expenses', icon: '💸' }
@@ -165,7 +220,10 @@ export const LaundryModule = {
     `},
     { id: 'panel3', html: `
       <div class="card">
-        <div class="card-title"><span>📜 Orders</span></div>
+        <div class="card-title">
+          <span>📜 Orders</span>
+          <button class="btn btn-danger btn-sm" onclick="window.deleteAllOrders()" style="width:auto; margin:0; padding:6px 12px; font-size:12px;">🗑️ Delete All</button>
+        </div>
         <div class="filter-bar">
           <input type="text" id="searchOrders" placeholder="🔍 Search customer..." oninput="window.ldOrdersSearch()">
           <select id="orderBranchFilter" onchange="window.filterOrdersByBranch()" style="display:none; width:auto;"><option value="all">📊 All Branches</option></select>
@@ -315,6 +373,11 @@ export const LaundryModule = {
     window.completeOrder = completeOrder;
     window.markDelivered = markDelivered;
     window.markProcessing = markProcessing;
+    window.openEditOrderModal = openEditOrderModal;
+    window.closeEditOrderModal = closeEditOrderModal;
+    window.saveEditedOrder = saveEditedOrder;
+    window.deleteOrder = deleteOrder;
+    window.deleteAllOrders = deleteAllOrders;
     window.showCustomerProfile = showCustomerProfile;
     window.closeCustomerProfile = closeCustomerProfile;
     window.closeEditCustomerModal = closeEditCustomerModal;
@@ -324,6 +387,10 @@ export const LaundryModule = {
     window.saveEditedCustomer = saveEditedCustomer;
     window.deleteCustomer = deleteCustomer;
     window.addExpense = addExpense;
+    window.openEditExpenseModal = openEditExpenseModal;
+    window.closeEditExpenseModal = closeEditExpenseModal;
+    window.saveEditedExpense = saveEditedExpense;
+    window.deleteExpense = deleteExpense;
     window.saveSettings = saveSettings;
     window.addBranch = addBranch;
     window.deleteBranch = deleteBranch;
@@ -370,9 +437,12 @@ export const LaundryModule = {
     document.getElementById(SERVICE_MODAL_ID)?.remove();
     document.getElementById(PROFILE_MODAL_ID)?.remove();
     document.getElementById(EDIT_CUST_MODAL_ID)?.remove();
+    document.getElementById(EDIT_ORDER_MODAL_ID)?.remove();
+    document.getElementById(EDIT_EXPENSE_MODAL_ID)?.remove();
 
     allBranches = []; allServices = []; allSales = []; allExpenses = []; allCustomers = []; cart = [];
     editingServiceId = null; editingCustomerName = null; currentCustomerName = null;
+    editingOrderId = null; editingExpenseId = null;
     servicePage = 1; ordersPage = 1; customersPage = 1; expensesPage = 1;
     orderDateFilter = 'recent'; orderStatusFilter = 'all'; expenseDateFilter = 'recent'; reportType = 'daily';
     openCategories = new Set();
@@ -383,9 +453,11 @@ export const LaundryModule = {
       'setOrderDateFilter', 'setOrderStatusFilter', 'filterOrdersByBranch', 'filterCustomersByBranch',
       'setReportType', 'renderReports', 'openServiceModal', 'closeServiceModal', 'saveService',
       'deleteService', 'toggleCategory', 'addToCart', 'updateCartQty', 'removeFromCart', 'clearCart',
-      'completeOrder', 'markDelivered', 'markProcessing', 'showCustomerProfile', 'closeCustomerProfile',
+      'completeOrder', 'markDelivered', 'markProcessing', 'openEditOrderModal', 'closeEditOrderModal',
+      'saveEditedOrder', 'deleteOrder', 'deleteAllOrders', 'showCustomerProfile', 'closeCustomerProfile',
       'closeEditCustomerModal', 'setPaymentType', 'recordPayment', 'editCustomer', 'saveEditedCustomer',
-      'deleteCustomer', 'addExpense', 'saveSettings', 'addBranch', 'deleteBranch',
+      'deleteCustomer', 'addExpense', 'openEditExpenseModal', 'closeEditExpenseModal', 'saveEditedExpense',
+      'deleteExpense', 'saveSettings', 'addBranch', 'deleteBranch',
       'exportReportCSV', 'printReport', 'ldServiceSearch', 'ldOrdersSearch', 'ldCustomersSearch', 'ldExpensesSearch'
     ];
     fnNames.forEach(fn => delete window[fn]);
@@ -429,8 +501,8 @@ async function loadAllData(appState) {
 // ═══════════════════════════════════════════
 function updateMobileHome() {
   const today = todayStr();
-  const todaySales = allSales.filter(s => s.date === today).reduce((s, o) => s + (o.paidAmount || 0), 0);
-  const todayExpenses = allExpenses.filter(e => e.date === today).reduce((s, e) => s + e.amount, 0);
+  const todaySales = allSales.filter(s => s.date === today).reduce((s, o) => s + (Number(o.paidAmount) || 0), 0);
+  const todayExpenses = allExpenses.filter(e => e.date === today).reduce((s, e) => s + (Number(e.amount) || 0), 0);
   const todayProfit = todaySales - todayExpenses;
   const el1 = document.getElementById('mobTodaySales');
   const el2 = document.getElementById('mobTodayExpenses');
@@ -728,8 +800,11 @@ async function completeOrder() {
   if (paid > total) return showToast('የተከፈለው ከጠቅላላ መብለጥ አይችልም', 'error');
 
   try {
-    if (!allCustomers.find(c => c.name === customer)) {
-      await setDoc(doc(db, 'customers', state.tenantId + '_' + customer), { name: customer, phone, tenantId: state.tenantId, createdAt: serverTimestamp() }, { merge: true });
+    const existingCust = allCustomers.find(c => c.name === customer);
+    if (!existingCust) {
+      await setDoc(doc(db, 'customers', state.tenantId + '_' + customer), { name: customer, phone, branch, tenantId: state.tenantId, createdAt: serverTimestamp() }, { merge: true });
+    } else if (phone && !existingCust.phone) {
+      await updateDoc(doc(db, 'customers', existingCust.id), { phone });
     }
     const items = cart.map(c => ({ id: c.id, name: c.name, price: c.price, qty: c.qty, total: c.price * c.qty }));
     await addDoc(collection(db, 'sales'), {
@@ -748,6 +823,31 @@ async function completeOrder() {
 // ═══════════════════════════════════════════
 // 📜 ORDERS
 // ═══════════════════════════════════════════
+function getFilteredOrders() {
+  const search = (document.getElementById('searchOrders')?.value || '').toLowerCase();
+  let filtered = [...allSales];
+
+  const branchFilter = state.plan === 'pro' ? (document.getElementById('orderBranchFilter')?.value || 'all') : 'all';
+  if (branchFilter !== 'all') filtered = filtered.filter(o => o.branch === branchFilter);
+
+  if (orderDateFilter === 'recent') {
+    const today = todayStr();
+    const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = yesterday.toISOString().split('T')[0];
+    filtered = filtered.filter(o => o.date === today || o.date === yesterdayStr);
+  } else if (orderDateFilter === 'date') {
+    const d = document.getElementById('orderFilterDate')?.value;
+    if (d) filtered = filtered.filter(o => o.date === d);
+  } else if (orderDateFilter === 'month') {
+    const m = document.getElementById('orderFilterMonth')?.value;
+    if (m) filtered = filtered.filter(o => (o.date || '').startsWith(m));
+  }
+
+  if (orderStatusFilter !== 'all') filtered = filtered.filter(o => o.status === orderStatusFilter);
+  if (search) filtered = filtered.filter(o => (o.customer || '').toLowerCase().includes(search));
+  return filtered;
+}
+
 function setOrderDateFilter(filter, btn) {
   orderDateFilter = filter;
   document.querySelectorAll('#orderDateChips .date-chip').forEach(c => c.classList.remove('active'));
@@ -776,27 +876,7 @@ function filterCustomersByBranch() { customersPage = 1; renderCustomersList(); }
 function renderOrders() {
   const el = document.getElementById('ordersList');
   if (!el) return;
-  const search = (document.getElementById('searchOrders')?.value || '').toLowerCase();
-  let filtered = [...allSales];
-
-  const branchFilter = state.plan === 'pro' ? (document.getElementById('orderBranchFilter')?.value || 'all') : 'all';
-  if (branchFilter !== 'all') filtered = filtered.filter(o => o.branch === branchFilter);
-
-  if (orderDateFilter === 'recent') {
-    const today = todayStr();
-    const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split('T')[0];
-    filtered = filtered.filter(o => o.date === today || o.date === yesterdayStr);
-  } else if (orderDateFilter === 'date') {
-    const d = document.getElementById('orderFilterDate').value;
-    if (d) filtered = filtered.filter(o => o.date === d);
-  } else if (orderDateFilter === 'month') {
-    const m = document.getElementById('orderFilterMonth').value;
-    if (m) filtered = filtered.filter(o => (o.date || '').startsWith(m));
-  }
-
-  if (orderStatusFilter !== 'all') filtered = filtered.filter(o => o.status === orderStatusFilter);
-  if (search) filtered = filtered.filter(o => (o.customer || '').toLowerCase().includes(search));
+  const filtered = getFilteredOrders();
 
   if (filtered.length === 0) {
     el.innerHTML = '<div style="text-align:center; padding:40px; color:var(--text-muted);">📜 ምንም Order የለም</div>';
@@ -812,12 +892,21 @@ function renderOrders() {
   el.innerHTML = paginated.map(o => {
     const statusBadge = o.status === 'delivered' ? '<span class="status-badge status-delivered">🟢 Delivered</span>' : '<span class="status-badge status-processing">🟡 Processing</span>';
     const itemsList = (o.items || []).map(i => `${esc(i.name)} × ${i.qty} = ${money(i.total)} ETB`).join('<br>');
-    const unpaid = (o.unpaidAmount || 0);
-    const statusAction = o.status === 'processing' ? `<button class="status-btn status-btn-mark" onclick="window.markDelivered('${o.id}')">✅ Mark Delivered</button>` : `<button class="status-btn status-btn-undo" onclick="window.markProcessing('${o.id}')">↩️ Undo</button>`;
+    const unpaid = Math.max(0, (Number(o.total) || 0) - (Number(o.paidAmount) || 0));
+    const statusAction = o.status === 'processing'
+      ? `<button class="status-btn status-btn-mark" onclick="window.markDelivered('${o.id}')">✅ Mark Delivered</button>`
+      : `<button class="status-btn status-btn-undo" onclick="window.markProcessing('${o.id}')">↩️ Undo</button>`;
     return `<div class="order-card">
       <div class="order-card-header">
         <div><div class="order-card-customer">👤 ${esc(o.customer || '-')}</div><div class="order-card-phone">📞 ${esc(o.customerPhone || '-')}</div>${o.branch ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">🏢 ${esc(o.branch)}</div>` : ''}</div>
-        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">${statusBadge}<div class="order-card-pickup">📅 ${esc(o.pickupDate || '-')}</div></div>
+        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            ${statusBadge}
+            <button onclick="window.openEditOrderModal('${o.id}')" title="Edit Order" style="background:rgba(59,130,246,0.12); color:var(--info); padding:4px 8px; border-radius:6px; border:none; cursor:pointer; font-size:12px;">✏️</button>
+            <button onclick="window.deleteOrder('${o.id}')" title="Delete Order" style="background:rgba(239,68,68,0.12); color:var(--danger); padding:4px 8px; border-radius:6px; border:none; cursor:pointer; font-size:12px;">🗑️</button>
+          </div>
+          <div class="order-card-pickup">📅 ${esc(o.pickupDate || '-')}</div>
+        </div>
       </div>
       <div class="order-card-items">${itemsList}</div>
       <div class="order-card-footer">
@@ -828,6 +917,83 @@ function renderOrders() {
   }).join('');
 
   renderPagination('ordersPagination', filtered.length, ordersPage, ordersPerPage, (page) => { ordersPage = page; renderOrders(); }, (perPage) => { ordersPerPage = perPage; ordersPage = 1; renderOrders(); });
+}
+
+function openEditOrderModal(id) {
+  const order = allSales.find(o => o.id === id);
+  if (!order) return;
+  editingOrderId = id;
+  document.getElementById('editOrderCustomer').value = order.customer || '';
+  document.getElementById('editOrderPhone').value = order.customerPhone || '';
+  document.getElementById('editOrderPickup').value = order.pickupDate || todayStr();
+  document.getElementById('editOrderPaymentType').value = order.paymentType || 'cash';
+  document.getElementById('editOrderStatus').value = order.status || 'processing';
+  document.getElementById('editOrderTotal').value = Number(order.total) || 0;
+  document.getElementById('editOrderPaid').value = Number(order.paidAmount) || 0;
+  document.getElementById(EDIT_ORDER_MODAL_ID)?.classList.add('open');
+}
+
+function closeEditOrderModal() {
+  document.getElementById(EDIT_ORDER_MODAL_ID)?.classList.remove('open');
+  editingOrderId = null;
+}
+
+async function saveEditedOrder() {
+  if (!editingOrderId) return;
+  const customer = document.getElementById('editOrderCustomer').value.trim();
+  const customerPhone = document.getElementById('editOrderPhone').value.trim();
+  const pickupDate = document.getElementById('editOrderPickup').value;
+  const paymentType = document.getElementById('editOrderPaymentType').value;
+  const status = document.getElementById('editOrderStatus').value;
+  const total = parseFloat(document.getElementById('editOrderTotal').value);
+  const paidAmount = parseFloat(document.getElementById('editOrderPaid').value) || 0;
+
+  if (!customer) return showToast('የደንበኛ ስም ያስፈልጋል', 'error');
+  if (isNaN(total) || total < 0) return showToast('ትክክል ያለው Total ያስፈልጋል', 'error');
+  if (paidAmount < 0 || paidAmount > total) return showToast('የተከፈለው መጠን ከ 0 እስከ Total መሆን አለበት', 'error');
+
+  const unpaidAmount = Math.max(0, total - paidAmount);
+  try {
+    await updateDoc(doc(db, 'sales', editingOrderId), {
+      customer,
+      customerPhone,
+      pickupDate,
+      paymentType,
+      status,
+      total,
+      paidAmount,
+      unpaidAmount,
+      ...(status === 'delivered' ? { deliveredAt: serverTimestamp() } : {})
+    });
+    showToast('✅ Order ተሻሽሏል');
+    closeEditOrderModal();
+  } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
+}
+
+async function deleteOrder(id) {
+  const order = allSales.find(o => o.id === id);
+  if (!confirm(`የ "${order?.customer || 'Order'}" ትዕዛዝን ማጥፋት?`)) return;
+  try {
+    await deleteDoc(doc(db, 'sales', id));
+    showToast('✅ Order ተጠፍቷል');
+  } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
+}
+
+async function deleteAllOrders() {
+  const targets = getFilteredOrders();
+  if (targets.length === 0) return showToast('የሚጠፋ Order የለም', 'error');
+  const msg = targets.length === allSales.length
+    ? `ሁሉንም ${targets.length} Orders በሙሉ ማጥፋት? ይህ መመለስ አይቻልም!`
+    : `የተጣሩትን ${targets.length} Orders በሙሉ ማጥፋት? ይህ መመለስ አይቻልም!`;
+  if (!confirm(msg)) return;
+
+  try {
+    for (const o of targets) {
+      await deleteDoc(doc(db, 'sales', o.id));
+    }
+    ordersPage = 1;
+    showToast(`✅ ${targets.length} Orders ተጠፍተዋል`);
+  } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
 }
 
 async function markDelivered(id) {
@@ -845,8 +1011,8 @@ async function markProcessing(id) {
 // ═══════════════════════════════════════════
 function getCustomerStats(name) {
   const sales = allSales.filter(s => s.customer === name);
-  const totalPaid = sales.reduce((s, x) => s + (x.paidAmount || 0), 0);
-  const totalDebt = sales.reduce((s, x) => s + (x.unpaidAmount || 0), 0);
+  const totalPaid = sales.reduce((s, x) => s + (Number(x.paidAmount) || 0), 0);
+  const totalDebt = sales.reduce((s, x) => s + (Number(x.unpaidAmount) || 0), 0);
   return { sales, totalPaid, totalDebt, orderCount: sales.length };
 }
 
@@ -857,18 +1023,24 @@ function renderCustomersList() {
   const branchFilter = state.plan === 'pro' ? (document.getElementById('customerBranchFilter')?.value || 'all') : 'all';
 
   const map = {};
-  allCustomers.forEach(c => { map[c.name] = { name: c.name, phone: c.phone || '', id: c.id }; });
-  allSales.forEach(s => {
-    if (!s.customer) return;
-    if (!map[s.customer]) map[s.customer] = { name: s.customer, phone: s.customerPhone || '', id: null };
+  allCustomers.forEach(c => {
+    if (!c.name) return;
+    map[c.name] = { name: c.name, phone: c.phone || '', id: c.id, branch: c.branch || '' };
   });
+  allSales.forEach(s => {
+  if (!s.customer || s.customerDeleted) return;
+  if (!map[s.customer]) {
+    map[s.customer] = { name: s.customer, phone: s.customerPhone || '', id: null, branch: s.branch || '' };
+  }
+});
+
 
   let list = Object.values(map);
 
   if (branchFilter !== 'all') {
     list = list.filter(c => {
       const cSales = allSales.filter(s => s.customer === c.name);
-      return cSales.some(s => s.branch === branchFilter);
+      return c.branch === branchFilter || cSales.some(s => s.branch === branchFilter);
     });
   }
 
@@ -1016,6 +1188,10 @@ async function saveEditedCustomer() {
     if (editingCustomerName) {
       await setDoc(doc(db, 'customers', state.tenantId + '_' + name), { name, phone, tenantId: state.tenantId, updatedAt: serverTimestamp() }, { merge: true });
       if (editingCustomerName !== name) {
+        const oldCust = allCustomers.find(c => c.name === editingCustomerName);
+        if (oldCust?.id && oldCust.id !== state.tenantId + '_' + name) {
+          await deleteDoc(doc(db, 'customers', oldCust.id));
+        }
         const orders = allSales.filter(s => s.customer === editingCustomerName);
         for (const o of orders) await updateDoc(doc(db, 'sales', o.id), { customer: name, customerPhone: phone });
       } else {
@@ -1030,15 +1206,32 @@ async function saveEditedCustomer() {
 }
 
 async function deleteCustomer(name) {
-  if (!confirm(`"${name}" ደንበኛን ማጥፋት? (ይህ ትዕዛዞቹን አያጠፋም)`)) return;
+  if (!confirm(`"${name}" ደንበኛን ከዝርዝር ማጥፋት? (የቀድሞ የሽያጭ ሪፖርቶች ሳይበላሹ ይቆያሉ)`)) return;
   try {
-    const custDoc = allCustomers.find(c => c.name === name);
-    if (custDoc?.id) await deleteDoc(doc(db, 'customers', custDoc.id));
-    showToast('✅ Customer ተጠፍቷል');
+    const custDocs = allCustomers.filter(c => c.name === name);
+    for (const cDoc of custDocs) {
+      if (cDoc.id) await deleteDoc(doc(db, 'customers', cDoc.id));
+    }
+    await deleteDoc(doc(db, 'customers', state.tenantId + '_' + name)).catch(() => {});
+
+    // ቀድሞ የተመዘገቡ customer-less sales ካሉ በ customers ዝርዝር እንደገና እንዳይነሱ ምልክት ማድረግ
+    const custSales = allSales.filter(s => s.customer === name);
+    for (const s of custSales) {
+      await updateDoc(doc(db, 'sales', s.id), { customerDeleted: true });
+    }
+
+    allCustomers = allCustomers.filter(c => c.name !== name);
+    allSales = allSales.map(s => s.customer === name ? { ...s, customerDeleted: true } : s);
+
+    showToast('✅ Customer ከዝርዝር ተወግዷል (ሪፖርቶች ተጠብቀዋል)');
     closeCustomerProfile();
     renderCustomersList();
-  } catch (e) { showToast('❌ ስህተት', 'error'); }
+    renderReports();
+    updateMobileHome();
+    updateCustomerDatalist();
+  } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
 }
+
 
 // ═══════════════════════════════════════════
 // 💸 EXPENSES
@@ -1112,16 +1305,63 @@ function renderExpenses() {
       <div class="item-row">
         <div class="item-row-name">${esc(e.category)}<div style="font-size:11px; color:var(--text-muted);">${e.date} ${e.note ? '• ' + esc(e.note) : ''}</div></div>
         <div class="item-row-price" style="color:var(--danger);">${money(e.amount)} ETB</div>
+        <div style="display:flex; gap:4px;">
+          <button onclick="window.openEditExpenseModal('${e.id}')" title="Edit Expense" style="background:rgba(59,130,246,0.1); color:var(--info); padding:4px 8px; border-radius:6px; border:none; cursor:pointer;">✏️</button>
+          <button onclick="window.deleteExpense('${e.id}')" title="Delete Expense" style="background:rgba(239,68,68,0.1); color:var(--danger); padding:4px 8px; border-radius:6px; border:none; cursor:pointer;">🗑️</button>
+        </div>
       </div>
     `).join('');
   }
 
-  const monthTotal = allExpenses.filter(e => e.date && e.date.startsWith(currentMonth)).reduce((s, e) => s + e.amount, 0);
-  const allTotal = allExpenses.reduce((s, e) => s + e.amount, 0);
+  const monthTotal = allExpenses.filter(e => e.date && e.date.startsWith(currentMonth)).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const allTotal = allExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
   if (document.getElementById('expMonthTotal')) document.getElementById('expMonthTotal').textContent = money(monthTotal);
   if (document.getElementById('expAllTotal')) document.getElementById('expAllTotal').textContent = money(allTotal);
 
   renderPagination('expensesPagination', filtered.length, expensesPage, expensesPerPage, (page) => { expensesPage = page; renderExpenses(); }, (perPage) => { expensesPerPage = perPage; expensesPage = 1; renderExpenses(); });
+}
+
+function openEditExpenseModal(id) {
+  const exp = allExpenses.find(e => e.id === id);
+  if (!exp) return;
+  editingExpenseId = id;
+  document.getElementById('editExpCategory').value = exp.category || '';
+  document.getElementById('editExpAmount').value = Number(exp.amount) || 0;
+  document.getElementById('editExpDate').value = exp.date || todayStr();
+  document.getElementById('editExpNote').value = exp.note || '';
+  document.getElementById(EDIT_EXPENSE_MODAL_ID)?.classList.add('open');
+}
+
+function closeEditExpenseModal() {
+  document.getElementById(EDIT_EXPENSE_MODAL_ID)?.classList.remove('open');
+  editingExpenseId = null;
+}
+
+async function saveEditedExpense() {
+  if (!editingExpenseId) return;
+  const category = document.getElementById('editExpCategory').value.trim();
+  const amount = parseFloat(document.getElementById('editExpAmount').value);
+  const date = document.getElementById('editExpDate').value;
+  const note = document.getElementById('editExpNote').value.trim();
+
+  if (!category) return showToast('Category ያስፈልጋል', 'error');
+  if (isNaN(amount) || amount <= 0) return showToast('ትክክል ያለው ዋጋ ያስፈልጋል', 'error');
+  if (!date) return showToast('ቀን ያስፈልጋል', 'error');
+
+  try {
+    await updateDoc(doc(db, 'expenses', editingExpenseId), { category, amount, date, note });
+    showToast('✅ ወጪ ተሻሽሏል');
+    closeEditExpenseModal();
+  } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
+}
+
+async function deleteExpense(id) {
+  const exp = allExpenses.find(e => e.id === id);
+  if (!confirm(`"${exp?.category || 'ወጪ'}" (${money(exp?.amount || 0)} ETB) ማጥፋት?`)) return;
+  try {
+    await deleteDoc(doc(db, 'expenses', id));
+    showToast('✅ ወጪ ተጠፍቷል');
+  } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
 }
 
 // ═══════════════════════════════════════════
@@ -1169,11 +1409,11 @@ function renderReports() {
     filteredExpenses = filteredExpenses.filter(e => e.branch === branchFilter);
   }
 
-  const totalPaid = filteredSales.reduce((s, o) => s + (o.paidAmount || 0), 0);
-  const totalUnpaid = filteredSales.reduce((s, o) => s + (o.unpaidAmount || 0), 0);
-  const totalExpenses = filteredExpenses.reduce((s, e) => s + (e.amount || 0), 0);
-  const cashSales = filteredSales.filter(s => s.paymentType === 'cash').reduce((s, o) => s + (o.paidAmount || 0), 0);
-  const transferSales = filteredSales.filter(s => s.paymentType === 'transfer').reduce((s, o) => s + (o.paidAmount || 0), 0);
+  const totalPaid = filteredSales.reduce((s, o) => s + (Number(o.paidAmount) || 0), 0);
+  const totalUnpaid = filteredSales.reduce((s, o) => s + (Number(o.unpaidAmount) || 0), 0);
+  const totalExpenses = filteredExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const cashSales = filteredSales.filter(s => s.paymentType === 'cash').reduce((s, o) => s + (Number(o.paidAmount) || 0), 0);
+  const transferSales = filteredSales.filter(s => s.paymentType === 'transfer').reduce((s, o) => s + (Number(o.paidAmount) || 0), 0);
   const profit = totalPaid - totalExpenses;
 
   document.getElementById('repRevenue').textContent = money(totalPaid);
