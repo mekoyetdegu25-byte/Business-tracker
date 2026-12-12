@@ -16,6 +16,8 @@ let cart = [];
 let editingServiceId = null;
 let editingStaffId = null;
 let currentStaffId = null;
+let editingOrderId = null;
+let editingExpenseId = null;
 let staffProfilePeriod = 'month';
 let staffProfileMonth = thisMonthStr();
 
@@ -32,6 +34,8 @@ let unsubBranches = null, unsubServices = null, unsubSales = null, unsubExpenses
 const SERVICE_MODAL_ID = 'salonServiceModal';
 const STAFF_MODAL_ID = 'salonStaffModal';
 const STAFF_PROFILE_MODAL_ID = 'staffProfileModal';
+const EDIT_ORDER_MODAL_ID = 'salonEditOrderModal';
+const EDIT_EXPENSE_MODAL_ID = 'salonEditExpenseModal';
 
 const SALON_MODALS_HTML = `
 <div class="modal-overlay" id="${SERVICE_MODAL_ID}">
@@ -122,6 +126,53 @@ const SALON_MODALS_HTML = `
     <div class="modal-body" id="staffProfileBody"></div>
   </div>
 </div>
+
+<div class="modal-overlay" id="${EDIT_ORDER_MODAL_ID}">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>✏️ Edit Sale</h3>
+      <button class="modal-close" onclick="window.closeEditOrderModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="field-label" style="margin-top:0;">👤 Customer</label>
+      <input type="text" id="editOrderCustomer" placeholder="Walk-in">
+      <label class="field-label">📞 Phone</label>
+      <input type="text" id="editOrderPhone" placeholder="+251...">
+      <label class="field-label">📅 Date *</label>
+      <input type="date" id="editOrderDate">
+      <label class="field-label">💳 Payment Type</label>
+      <select id="editOrderPaymentType">
+        <option value="cash">💵 Cash</option>
+        <option value="transfer">🏦 Transfer</option>
+      </select>
+      <label class="field-label">💰 Total (ETB) *</label>
+      <input type="number" id="editOrderTotal" step="any">
+      <label class="field-label">✅ Paid Amount (ETB)</label>
+      <input type="number" id="editOrderPaid" step="any">
+      <button class="btn btn-success" onclick="window.saveEditedOrder()" style="margin-top:14px;">💾 Update Sale</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="${EDIT_EXPENSE_MODAL_ID}">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>✏️ Edit Expense</h3>
+      <button class="modal-close" onclick="window.closeEditExpenseModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="field-label" style="margin-top:0;">📁 Category *</label>
+      <input list="expenseCategoryList" id="editExpCategory" placeholder="Category">
+      <label class="field-label">💰 Amount (ETB) *</label>
+      <input type="number" id="editExpAmount" step="any">
+      <label class="field-label">📅 Date *</label>
+      <input type="date" id="editExpDate">
+      <label class="field-label">📝 Note</label>
+      <input type="text" id="editExpNote" placeholder="Additional details...">
+      <button class="btn btn-success" onclick="window.saveEditedExpense()" style="margin-top:14px;">💾 Update Expense</button>
+    </div>
+  </div>
+</div>
 `;
 
 // ═══════════════════════════════════════════
@@ -199,7 +250,10 @@ export const SalonModule = {
     `},
     { id: 'panel3', html: `
       <div class="card">
-        <div class="card-title"><span>📜 Sales History</span></div>
+        <div class="card-title">
+          <span>📜 Sales History</span>
+          <button class="btn btn-danger btn-sm" onclick="window.deleteAllOrders()" style="width:auto; margin:0; padding:6px 12px; font-size:12px;">🗑️ Delete All</button>
+        </div>
         <div class="filter-bar"><input type="text" id="searchOrders" placeholder="🔍 Search staff, service, customer..." oninput="window.slOrdersSearch()"><select id="orderBranchFilter" onchange="window.slOrdersSearch()" style="display:none; width:auto;"><option value="all">📊 All Branches</option></select></div>
         <div class="date-filter-chips" id="orderDateChips">
           <button class="date-chip active" onclick="window.setOrderDateFilter('recent', this)">Recent</button>
@@ -315,7 +369,9 @@ export const SalonModule = {
       if (
         !document.getElementById(SERVICE_MODAL_ID) ||
         !document.getElementById(STAFF_MODAL_ID) ||
-        !document.getElementById(STAFF_PROFILE_MODAL_ID)
+        !document.getElementById(STAFF_PROFILE_MODAL_ID) ||
+        !document.getElementById(EDIT_ORDER_MODAL_ID) ||
+        !document.getElementById(EDIT_EXPENSE_MODAL_ID)
       ) {
         modalHost.insertAdjacentHTML('beforeend', SALON_MODALS_HTML);
       }
@@ -341,6 +397,11 @@ export const SalonModule = {
 
     window.setOrderDateFilter = setOrderDateFilter;
     window.renderOrders = renderOrders;
+    window.openEditOrderModal = openEditOrderModal;
+    window.closeEditOrderModal = closeEditOrderModal;
+    window.saveEditedOrder = saveEditedOrder;
+    window.deleteOrder = deleteOrder;
+    window.deleteAllOrders = deleteAllOrders;
 
     window.openStaffModal = openStaffModal;
     window.closeStaffModal = closeStaffModal;
@@ -357,6 +418,9 @@ export const SalonModule = {
     window.addExpense = addExpense;
     window.setExpenseDateFilter = setExpenseDateFilter;
     window.renderExpenses = renderExpenses;
+    window.openEditExpenseModal = openEditExpenseModal;
+    window.closeEditExpenseModal = closeEditExpenseModal;
+    window.saveEditedExpense = saveEditedExpense;
     window.deleteExpense = deleteExpense;
 
     window.setReportType = setReportType;
@@ -408,9 +472,12 @@ export const SalonModule = {
     document.getElementById(SERVICE_MODAL_ID)?.remove();
     document.getElementById(STAFF_MODAL_ID)?.remove();
     document.getElementById(STAFF_PROFILE_MODAL_ID)?.remove();
+    document.getElementById(EDIT_ORDER_MODAL_ID)?.remove();
+    document.getElementById(EDIT_EXPENSE_MODAL_ID)?.remove();
 
     allBranches = []; allServices = []; allSales = []; allExpenses = []; allStaff = []; cart = [];
     editingServiceId = null; editingStaffId = null; currentStaffId = null;
+    editingOrderId = null; editingExpenseId = null;
     servicePage = 1; ordersPage = 1; staffPage = 1; expensesPage = 1;
     openCategories = new Set(); orderDateFilter = 'recent'; expenseDateFilter = 'recent'; reportType = 'daily';
 
@@ -419,10 +486,12 @@ export const SalonModule = {
       'toggleCategory', 'renderSalonServiceList', 'renderPOSProducts', 'addToCart', 'updateCartQty',
       'toggleCartItemWash', 'updateCartItemStylist', 'updateCartItemWasher', 'removeFromCart', 'clearCart',
       'updateUnpaidDisplay', 'completeOrder', 'setOrderDateFilter', 'renderOrders',
+      'openEditOrderModal', 'closeEditOrderModal', 'saveEditedOrder', 'deleteOrder', 'deleteAllOrders',
       'openStaffModal', 'closeStaffModal', 'toggleStaffCommissionFields', 'saveStaffMember',
       'deleteStaffMember', 'renderStaffList', 'showStaffProfile', 'closeStaffProfile',
       'setStaffProfilePeriod', 'changeStaffProfileMonth', 'payStaffBalance',
       'addExpense', 'setExpenseDateFilter', 'renderExpenses',
+      'openEditExpenseModal', 'closeEditExpenseModal', 'saveEditedExpense',
       'deleteExpense', 'setReportType', 'renderReports', 'saveSettings', 'addBranch',
       'deleteBranch', 'slServiceSearch', 'slOrdersSearch', 'slStaffSearch', 'slExpensesSearch'
     ];
@@ -476,8 +545,8 @@ async function loadAllData(appState) {
 // ═══════════════════════════════════════════
 function updateMobileHome() {
   const today = todayStr();
-  const todaySales = allSales.filter(s => s.date === today).reduce((s, o) => s + (o.paidAmount || 0), 0);
-  const todayExpenses = allExpenses.filter(e => e.date === today).reduce((s, e) => s + (e.amount || 0), 0);
+  const todaySales = allSales.filter(s => s.date === today).reduce((s, o) => s + (Number(o.paidAmount) || 0), 0);
+  const todayExpenses = allExpenses.filter(e => e.date === today).reduce((s, e) => s + (Number(e.amount) || 0), 0);
   const todayProfit = todaySales - todayExpenses;
   const el1 = document.getElementById('mobTodaySales'); if (el1) el1.textContent = money(todaySales);
   const el2 = document.getElementById('mobTodayExpenses'); if (el2) el2.textContent = money(todayExpenses);
@@ -913,6 +982,32 @@ async function completeOrder() {
 // ═══════════════════════════════════════════
 // 📜 SALES HISTORY
 // ═══════════════════════════════════════════
+function getFilteredOrders() {
+  const search = (document.getElementById('searchOrders')?.value || '').toLowerCase();
+  let filtered = allSales.filter(o => !o.orderDeleted);
+  const branchFilter = state.plan === 'pro' ? (document.getElementById('orderBranchFilter')?.value || 'all') : 'all';
+  if (branchFilter !== 'all') filtered = filtered.filter(o => o.branch === branchFilter);
+  if (orderDateFilter === 'recent') {
+    const today = todayStr();
+    const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = yesterday.toISOString().split('T')[0];
+    filtered = filtered.filter(o => o.date === today || o.date === yesterdayStr);
+  } else if (orderDateFilter === 'date') {
+    const d = document.getElementById('orderFilterDate')?.value;
+    if (d) filtered = filtered.filter(o => o.date === d);
+  } else if (orderDateFilter === 'month') {
+    const m = document.getElementById('orderFilterMonth')?.value;
+    if (m) filtered = filtered.filter(o => (o.date || '').startsWith(m));
+  }
+  if (search) {
+    filtered = filtered.filter(o => {
+      const itemsText = (o.items || []).map(i => `${i.name} ${i.stylistName || ''} ${i.washerName || ''}`).join(' ');
+      return `${o.customer || ''} ${o.stylist || ''} ${itemsText}`.toLowerCase().includes(search);
+    });
+  }
+  return filtered;
+}
+
 function setOrderDateFilter(filter, btn) {
   orderDateFilter = filter;
   document.querySelectorAll('#orderDateChips .date-chip').forEach(c => c.classList.remove('active'));
@@ -930,28 +1025,7 @@ function setOrderDateFilter(filter, btn) {
 function renderOrders() {
   const el = document.getElementById('ordersList');
   if (!el) return;
-  const search = (document.getElementById('searchOrders')?.value || '').toLowerCase();
-  let filtered = [...allSales];
-  const branchFilter = state.plan === 'pro' ? (document.getElementById('orderBranchFilter')?.value || 'all') : 'all';
-  if (branchFilter !== 'all') filtered = filtered.filter(o => o.branch === branchFilter);
-  if (orderDateFilter === 'recent') {
-    const today = todayStr();
-    const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split('T')[0];
-    filtered = filtered.filter(o => o.date === today || o.date === yesterdayStr);
-  } else if (orderDateFilter === 'date') {
-    const d = document.getElementById('orderFilterDate').value;
-    if (d) filtered = filtered.filter(o => o.date === d);
-  } else if (orderDateFilter === 'month') {
-    const m = document.getElementById('orderFilterMonth').value;
-    if (m) filtered = filtered.filter(o => (o.date || '').startsWith(m));
-  }
-  if (search) {
-    filtered = filtered.filter(o => {
-      const itemsText = (o.items || []).map(i => `${i.name} ${i.stylistName || ''} ${i.washerName || ''}`).join(' ');
-      return `${o.customer || ''} ${o.stylist || ''} ${itemsText}`.toLowerCase().includes(search);
-    });
-  }
+  const filtered = getFilteredOrders();
 
   if (filtered.length === 0) {
     el.innerHTML = '<div style="text-align:center; padding:40px; color:var(--text-muted);">📜 ምንም ሽያጭ የለም</div>';
@@ -971,7 +1045,7 @@ function renderOrders() {
       const wsInfo = (i.hasWash && i.washerName) ? ` • 🧴 ${esc(i.washerName)}${i.washerCommission > 0 ? ` (${money(i.washerCommission)})` : ''}` : '';
       return `${esc(i.name)} × ${i.qty}${washTag} = ${money(i.total)} ETB${stInfo}${wsInfo}`;
     }).join('<br>');
-    const unpaid = (o.unpaidAmount || 0);
+    const unpaid = Math.max(0, (Number(o.total) || 0) - (Number(o.paidAmount) || 0));
     return `<div class="order-card" style="border-left: 4px solid var(--primary);">
       <div class="order-card-header">
         <div>
@@ -979,7 +1053,13 @@ function renderOrders() {
           <div class="order-card-phone">${o.customerPhone ? `📞 ${esc(o.customerPhone)} • ` : ''}${o.stylist ? `👨‍🎨 ${esc(o.stylist)}` : ''}</div>
           ${o.branch ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">🏢 ${esc(o.branch)}</div>` : ''}
         </div>
-        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;"><div class="order-card-pickup">📅 ${esc(o.date || '-')}</div></div>
+        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <div class="order-card-pickup">📅 ${esc(o.date || '-')}</div>
+            <button onclick="window.openEditOrderModal('${o.id}')" title="Edit Sale" style="background:rgba(59,130,246,0.12); color:var(--info); padding:4px 8px; border-radius:6px; border:none; cursor:pointer; font-size:12px;">✏️</button>
+            <button onclick="window.deleteOrder('${o.id}')" title="Delete Sale" style="background:rgba(239,68,68,0.12); color:var(--danger); padding:4px 8px; border-radius:6px; border:none; cursor:pointer; font-size:12px;">🗑️</button>
+          </div>
+        </div>
       </div>
       <div class="order-card-items">${itemsList}</div>
       <div class="order-card-footer">
@@ -997,6 +1077,77 @@ function renderOrders() {
   }).join('');
 
   renderPagination('ordersPagination', filtered.length, ordersPage, ordersPerPage, (p) => { ordersPage = p; renderOrders(); }, (pp) => { ordersPerPage = pp; ordersPage = 1; renderOrders(); });
+}
+
+function openEditOrderModal(id) {
+  const order = allSales.find(o => o.id === id);
+  if (!order) return;
+  editingOrderId = id;
+  document.getElementById('editOrderCustomer').value = order.customer || 'Walk-in';
+  document.getElementById('editOrderPhone').value = order.customerPhone || '';
+  document.getElementById('editOrderDate').value = order.date || todayStr();
+  document.getElementById('editOrderPaymentType').value = order.paymentType || 'cash';
+  document.getElementById('editOrderTotal').value = Number(order.total) || 0;
+  document.getElementById('editOrderPaid').value = Number(order.paidAmount) || 0;
+  document.getElementById(EDIT_ORDER_MODAL_ID)?.classList.add('open');
+}
+
+function closeEditOrderModal() {
+  document.getElementById(EDIT_ORDER_MODAL_ID)?.classList.remove('open');
+  editingOrderId = null;
+}
+
+async function saveEditedOrder() {
+  if (!editingOrderId) return;
+  const customer = document.getElementById('editOrderCustomer').value.trim() || 'Walk-in';
+  const customerPhone = document.getElementById('editOrderPhone').value.trim();
+  const date = document.getElementById('editOrderDate').value;
+  const paymentType = document.getElementById('editOrderPaymentType').value;
+  const total = parseFloat(document.getElementById('editOrderTotal').value);
+  const paidAmount = parseFloat(document.getElementById('editOrderPaid').value) || 0;
+
+  if (!date) return showToast('ቀን ያስፈልጋል', 'error');
+  if (isNaN(total) || total < 0) return showToast('ትክክል ያለው Total ያስፈልጋል', 'error');
+  if (paidAmount < 0 || paidAmount > total) return showToast('የተከፈለው መጠን ከ 0 እስከ Total መሆን አለበት', 'error');
+
+  const unpaidAmount = Math.max(0, total - paidAmount);
+  try {
+    await updateDoc(doc(db, 'sales', editingOrderId), { customer, customerPhone, date, paymentType, total, paidAmount, unpaidAmount });
+    showToast('✅ ሽያጭ ተሻሽሏል');
+    closeEditOrderModal();
+  } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
+}
+
+async function deleteOrder(id) {
+  const order = allSales.find(o => o.id === id);
+  if (!confirm(`የ "${order?.customer || 'Sale'}" ሽያጭ ከዝርዝር ማጥፋት? (የሪፖርት ድምር አይቀንስም)`)) return;
+  try {
+    await updateDoc(doc(db, 'sales', id), { orderDeleted: true, deletedAt: serverTimestamp() });
+    allSales = allSales.map(o => o.id === id ? { ...o, orderDeleted: true } : o);
+    showToast('✅ ሽያጭ ከዝርዝር ተወግዷል (ሪፖርት ተጠብቋል)');
+    renderOrders();
+    renderReports();
+    updateMobileHome();
+  } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
+}
+
+async function deleteAllOrders() {
+  const targets = getFilteredOrders();
+  if (targets.length === 0) return showToast('የሚጠፋ ሽያጭ የለም', 'error');
+  if (!confirm(`የተጣሩትን ${targets.length} Sales ከዝርዝር ማጥፋት? (የሪፖርት ድምር አይቀንስም)`)) return;
+
+  try {
+    const targetIds = new Set(targets.map(o => o.id));
+    for (const o of targets) {
+      await updateDoc(doc(db, 'sales', o.id), { orderDeleted: true, deletedAt: serverTimestamp() });
+    }
+    allSales = allSales.map(o => targetIds.has(o.id) ? { ...o, orderDeleted: true } : o);
+    ordersPage = 1;
+    showToast(`✅ ${targets.length} Sales ከዝርዝር ተወግደዋል (ሪፖርት ተጠብቋል)`);
+    renderOrders();
+    renderReports();
+    updateMobileHome();
+  } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
 }
 
 // ═══════════════════════════════════════════
@@ -1062,17 +1213,7 @@ async function saveStaffMember() {
   }
 
   try {
-    const payload = {
-      tenantId: state.tenantId,
-      name,
-      phone,
-      role,
-      baseSalary,
-      hasCommission,
-      serviceCommissionPct,
-      washCommissionPct,
-      branch
-    };
+    const payload = { tenantId: state.tenantId, name, phone, role, baseSalary, hasCommission, serviceCommissionPct, washCommissionPct, branch };
     if (editingStaffId) {
       await updateDoc(doc(db, 'staff', editingStaffId), payload);
       showToast('✅ የሰራተኛ መረጃ ተሻሽሏል');
@@ -1095,18 +1236,13 @@ async function deleteStaffMember(id, name) {
 
 function getStaffStats(staffObj, period = 'month', targetMonth = thisMonthStr()) {
   const today = todayStr();
-
   const periodSales = allSales.filter(s => {
     if (period === 'today') return s.date === today;
     if (period === 'month') return (s.date || '').startsWith(targetMonth);
     return true;
   });
 
-  let mainJobs = 0;
-  let washJobs = 0;
-  let mainRevenue = 0;
-  let washRevenue = 0;
-  let totalCommission = 0;
+  let mainJobs = 0, washJobs = 0, mainRevenue = 0, washRevenue = 0, totalCommission = 0;
   const logs = [];
 
   periodSales.forEach(sale => {
@@ -1124,19 +1260,8 @@ function getStaffStats(staffObj, period = 'month', targetMonth = thisMonthStr())
         const comm = item.stylistCommission !== undefined
           ? Number(item.stylistCommission)
           : (staffObj.hasCommission ? Math.round(baseAmt * ((staffObj.serviceCommissionPct || 0) / 100) * 100) / 100 : 0);
-
-        mainJobs += qty;
-        mainRevenue += baseAmt;
-        totalCommission += comm;
-        logs.push({
-          date: sale.date,
-          serviceName: item.name,
-          qty,
-          roleDone: '✂️ ዋና ስራ (Service)',
-          amount: baseAmt,
-          commission: comm,
-          customer: sale.customer || 'Walk-in'
-        });
+        mainJobs += qty; mainRevenue += baseAmt; totalCommission += comm;
+        logs.push({ date: sale.date, serviceName: item.name, qty, roleDone: '✂️ ዋና ስራ (Service)', amount: baseAmt, commission: comm, customer: sale.customer || 'Walk-in' });
       }
 
       if (isWasher) {
@@ -1145,49 +1270,24 @@ function getStaffStats(staffObj, period = 'month', targetMonth = thisMonthStr())
         const comm = item.washerCommission !== undefined
           ? Number(item.washerCommission)
           : (staffObj.hasCommission ? Math.round(washAmt * ((staffObj.washCommissionPct || 0) / 100) * 100) / 100 : 0);
-
-        washJobs += qty;
-        washRevenue += washAmt;
-        totalCommission += comm;
-        logs.push({
-          date: sale.date,
-          serviceName: `${item.name} (እጥበት)`,
-          qty,
-          roleDone: '🧴 እጥበት ብቻ (Wash)',
-          amount: washAmt,
-          commission: comm,
-          customer: sale.customer || 'Walk-in'
-        });
+        washJobs += qty; washRevenue += washAmt; totalCommission += comm;
+        logs.push({ date: sale.date, serviceName: `${item.name} (እጥበት)`, qty, roleDone: '🧴 እጥበት ብቻ (Wash)', amount: washAmt, commission: comm, customer: sale.customer || 'Walk-in' });
       }
     });
   });
 
   const baseSalary = period === 'month' ? (parseFloat(staffObj.baseSalary) || 0) : 0;
   const grossPay = baseSalary + totalCommission;
-
-  // ለተመረጠው ወር የተከፈሉ የደመወዝ/ኮሚሽን ወጪዎች (Expenses)
   const paidExpenses = period === 'month'
-    ? allExpenses.filter(e =>
-        (e.staffId === staffObj.id && (e.payrollMonth === targetMonth || (!e.payrollMonth && (e.date || '').startsWith(targetMonth))))
-      )
+    ? allExpenses.filter(e => (e.staffId === staffObj.id && (e.payrollMonth === targetMonth || (!e.payrollMonth && (e.date || '').startsWith(targetMonth)))))
     : [];
   const paidOut = paidExpenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
   const remainingBalance = Math.max(0, grossPay - paidOut);
 
   return {
-    mainJobs,
-    washJobs,
-    totalJobs: mainJobs + washJobs,
-    mainRevenue,
-    washRevenue,
-    totalGenerated: mainRevenue + washRevenue,
-    baseSalary,
-    totalCommission,
-    grossPay,
-    paidOut,
-    remainingBalance,
-    paidExpenses,
-    logs: logs.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+    mainJobs, washJobs, totalJobs: mainJobs + washJobs, mainRevenue, washRevenue,
+    totalGenerated: mainRevenue + washRevenue, baseSalary, totalCommission, grossPay,
+    paidOut, remainingBalance, paidExpenses, logs: logs.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
   };
 }
 
@@ -1210,7 +1310,7 @@ function renderStaffList() {
   }
 
   if (list.length === 0) {
-    el.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-muted);"><div style="font-size:44px; margin-bottom:10px;">👨‍🎨</div><div style="font-weight:700;">ምንም ሰራተኛ አልተመዘገበም</div><div style="font-size:12px; margin-top:4px;">"➕ Add Staff" የሚለውን ተጭነው ሰራተኞችን ይመዝግቡ</div></div>`;
+    el.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-muted);"><div style="font-size:44px; margin-bottom:10px;">👨‍🎨</div><div style="font-weight:700;">ምንም ሰራተኛ አልተመዘገበም</div></div>`;
     renderPagination('staffPagination', 0, staffPage, staffPerPage, (p) => { staffPage = p; renderStaffList(); }, (pp) => { staffPerPage = pp; staffPage = 1; renderStaffList(); });
     return;
   }
@@ -1225,7 +1325,6 @@ function renderStaffList() {
     const contractBadge = st.hasCommission
       ? `<span style="font-size:11px; background:rgba(245,158,11,0.14); color:var(--warning); padding:2px 8px; border-radius:8px; font-weight:700;">✂️ ${st.serviceCommissionPct || 0}% | 🧴 ${st.washCommissionPct || 0}%</span>`
       : `<span style="font-size:11px; background:rgba(148,163,184,0.16); color:var(--text-muted); padding:2px 8px; border-radius:8px; font-weight:700;">Fixed Salary</span>`;
-
     const isFullyPaid = stats.grossPay > 0 && stats.remainingBalance <= 0.01;
 
     return `
@@ -1233,9 +1332,7 @@ function renderStaffList() {
         <div class="customer-row">
           <div class="customer-info">
             <div class="customer-name">👨‍🎨 ${esc(st.name)} <small style="font-size:11.5px; color:var(--text-muted); font-weight:600;">(${esc(st.role || 'Staff')})</small></div>
-            <div class="customer-meta" style="margin-top:4px;">
-              💵 ደመወዝ: <b>${money(stats.baseSalary)}</b> • 🤝 ኮሚሽን: <b>${money(stats.totalCommission)}</b>
-            </div>
+            <div class="customer-meta" style="margin-top:4px;">💵 ደመወዝ: <b>${money(stats.baseSalary)}</b> • 🤝 ኮሚሽን: <b>${money(stats.totalCommission)}</b></div>
             <div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
               ${contractBadge}
               ${isFullyPaid ? `<span style="font-size:11px; background:rgba(16,185,129,0.15); color:var(--success); padding:2px 8px; border-radius:8px; font-weight:700;">✅ Paid</span>` : ''}
@@ -1243,9 +1340,7 @@ function renderStaffList() {
           </div>
           <div style="text-align:right;">
             <div style="font-size:10.5px; color:var(--text-muted); font-weight:700;">TOTAL BALANCE</div>
-            <div style="font-size:15px; font-weight:800; color:${isFullyPaid ? 'var(--success)' : 'var(--primary)'};">
-              ${money(stats.remainingBalance)} ETB
-            </div>
+            <div style="font-size:15px; font-weight:800; color:${isFullyPaid ? 'var(--success)' : 'var(--primary)'};">${money(stats.remainingBalance)} ETB</div>
             <div style="font-size:10.5px; color:var(--text-muted);">ጠቅላላ: ${money(stats.grossPay)}</div>
           </div>
         </div>
@@ -1256,18 +1351,11 @@ function renderStaffList() {
   renderPagination('staffPagination', list.length, staffPage, staffPerPage, (p) => { staffPage = p; renderStaffList(); }, (pp) => { staffPerPage = pp; staffPage = 1; renderStaffList(); });
 }
 
-function setStaffProfilePeriod(period) {
-  staffProfilePeriod = period;
-  if (currentStaffId) showStaffProfile(currentStaffId);
-}
-
+function setStaffProfilePeriod(period) { staffProfilePeriod = period; if (currentStaffId) showStaffProfile(currentStaffId); }
 function changeStaffProfileMonth(monthVal) {
   if (!monthVal) return;
-  staffProfileMonth = monthVal;
-  staffProfilePeriod = 'month';
-  if (document.getElementById('staffMonthFilter')) {
-    document.getElementById('staffMonthFilter').value = monthVal;
-  }
+  staffProfileMonth = monthVal; staffProfilePeriod = 'month';
+  if (document.getElementById('staffMonthFilter')) document.getElementById('staffMonthFilter').value = monthVal;
   if (currentStaffId) showStaffProfile(currentStaffId);
 }
 
@@ -1275,56 +1363,32 @@ async function payStaffBalance(staffId) {
   const st = allStaff.find(x => x.id === staffId);
   if (!st) return;
   const stats = getStaffStats(st, 'month', staffProfileMonth);
-
   const rawAmt = document.getElementById('staffPayAmountInput')?.value;
   const payAmt = rawAmt !== '' && rawAmt !== undefined ? parseFloat(rawAmt) : stats.remainingBalance;
-
-  if (isNaN(payAmt) || payAmt <= 0) {
-    return showToast('የሚከፈል ትክክለኛ መጠን ያስገቡ', 'error');
-  }
-
+  if (isNaN(payAmt) || payAmt <= 0) return showToast('የሚከፈል ትክክለኛ መጠን ያስገቡ', 'error');
   const branch = state.plan === 'pro' ? (st.branch || 'Main') : 'Main';
   const noteText = `${st.name} (${staffProfileMonth}) - ደመወዝ: ${money(stats.baseSalary)} + ኮሚሽን: ${money(stats.totalCommission)}`;
-
   try {
     await addDoc(collection(db, 'expenses'), {
-      tenantId: state.tenantId,
-      category: '👥 Staff Salary / Commission',
-      amount: payAmt,
-      date: todayStr(),
-      note: noteText,
-      branch,
-      staffId: st.id,
-      staffName: st.name,
-      payrollMonth: staffProfileMonth,
-      createdAt: serverTimestamp()
+      tenantId: state.tenantId, category: '👥 Staff Salary / Commission', amount: payAmt, date: todayStr(),
+      note: noteText, branch, staffId: st.id, staffName: st.name, payrollMonth: staffProfileMonth, createdAt: serverTimestamp()
     });
     showToast(`✅ ${money(payAmt)} ETB ተከፍሎ ወደ Expenses ተመዝግቧል`);
-  } catch (e) {
-    showToast('❌ ስህተት: ' + e.message, 'error');
-  }
+  } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
 }
 
 function showStaffProfile(staffId) {
   currentStaffId = staffId;
   const st = allStaff.find(x => x.id === staffId);
   if (!st) return;
-
   const stats = getStaffStats(st, staffProfilePeriod, staffProfileMonth);
   const logsHtml = stats.logs.length === 0
     ? '<p style="text-align:center; color:var(--text-muted); padding:20px;">በዚህ ጊዜ ውስጥ የተመዘገበ ስራ የለም</p>'
     : stats.logs.map(l => `
       <div class="history-item">
-        <div class="history-row">
-          <span class="history-date">📅 ${esc(l.date)} • ${esc(l.roleDone)}</span>
-          <span class="history-amount" style="color:var(--primary);">${money(l.amount)} ETB</span>
-        </div>
+        <div class="history-row"><span class="history-date">📅 ${esc(l.date)} • ${esc(l.roleDone)}</span><span class="history-amount" style="color:var(--primary);">${money(l.amount)} ETB</span></div>
         <div class="history-items">${esc(l.serviceName)} × ${l.qty} (👤 ${esc(l.customer)})</div>
-        <div class="history-badge">
-          <span style="color:${st.hasCommission ? 'var(--success)' : 'var(--text-muted)'}; font-weight:700;">
-            🤝 Commission: ${money(l.commission)} ETB
-          </span>
-        </div>
+        <div class="history-badge"><span style="color:${st.hasCommission ? 'var(--success)' : 'var(--text-muted)'}; font-weight:700;">🤝 Commission: ${money(l.commission)} ETB</span></div>
       </div>
     `).join('');
 
@@ -1334,28 +1398,11 @@ function showStaffProfile(staffId) {
         <span style="font-size:13px; font-weight:800;">💰 የወሩ ሂሳብ (${esc(staffProfileMonth)})</span>
         <input type="month" value="${esc(staffProfileMonth)}" onchange="window.changeStaffProfileMonth(this.value)" style="width:auto; padding:4px 8px; font-size:12px; margin:0;">
       </div>
-
-      <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
-        <span style="color:var(--text-muted);">💵 ዋና ደመወዝ (Base Salary):</span>
-        <b>${money(stats.baseSalary)} ETB</b>
-      </div>
-      <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
-        <span style="color:var(--text-muted);">🤝 የወሩ ኮሚሽን (Commission):</span>
-        <b>${money(stats.totalCommission)} ETB</b>
-      </div>
-      <div style="display:flex; justify-content:space-between; font-size:14px; padding-top:8px; border-top:1px dashed var(--border); margin-bottom:6px;">
-        <span style="font-weight:700;">📊 ጠቅላላ (Total Earned):</span>
-        <b style="color:var(--primary);">${money(stats.grossPay)} ETB</b>
-      </div>
-      <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
-        <span style="color:var(--success);">✅ የተከፈለ (Paid to Expense):</span>
-        <b style="color:var(--success);">${money(stats.paidOut)} ETB</b>
-      </div>
-      <div style="display:flex; justify-content:space-between; font-size:15px; padding-top:8px; border-top:1px solid var(--border); margin-bottom:12px;">
-        <span style="font-weight:800;">💳 ቀሪ ክፍያ (Total Balance):</span>
-        <b style="color:${stats.remainingBalance > 0 ? 'var(--danger)' : 'var(--success)'};">${money(stats.remainingBalance)} ETB</b>
-      </div>
-
+      <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;"><span style="color:var(--text-muted);">💵 ዋና ደመወዝ (Base Salary):</span><b>${money(stats.baseSalary)} ETB</b></div>
+      <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;"><span style="color:var(--text-muted);">🤝 የወሩ ኮሚሽን (Commission):</span><b>${money(stats.totalCommission)} ETB</b></div>
+      <div style="display:flex; justify-content:space-between; font-size:14px; padding-top:8px; border-top:1px dashed var(--border); margin-bottom:6px;"><span style="font-weight:700;">📊 ጠቅላላ (Total Earned):</span><b style="color:var(--primary);">${money(stats.grossPay)} ETB</b></div>
+      <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;"><span style="color:var(--success);">✅ የተከፈለ (Paid to Expense):</span><b style="color:var(--success);">${money(stats.paidOut)} ETB</b></div>
+      <div style="display:flex; justify-content:space-between; font-size:15px; padding-top:8px; border-top:1px solid var(--border); margin-bottom:12px;"><span style="font-weight:800;">💳 ቀሪ ክፍያ (Total Balance):</span><b style="color:${stats.remainingBalance > 0 ? 'var(--danger)' : 'var(--success)'};">${money(stats.remainingBalance)} ETB</b></div>
       <div style="display:flex; gap:8px; align-items:center;">
         <input type="number" id="staffPayAmountInput" value="${stats.remainingBalance > 0 ? stats.remainingBalance.toFixed(2) : ''}" placeholder="Amount to pay..." step="any" style="margin:0; flex:1;">
         <button class="btn btn-success" onclick="window.payStaffBalance('${st.id}')" style="width:auto; margin:0; padding:10px 14px; white-space:nowrap;">💸 Pay & Add Expense</button>
@@ -1370,36 +1417,20 @@ function showStaffProfile(staffId) {
         <div class="profile-avatar">👨‍🎨</div>
         <div class="profile-name">${esc(st.name)}</div>
         <div class="profile-phone">${esc(st.role || 'Staff')}${st.phone ? ` • 📞 ${esc(st.phone)}` : ''}</div>
-        <div style="margin-top:6px; font-size:12px; font-weight:700; color:var(--warning);">
-          💵 ደመወዝ: ${money(st.baseSalary || 0)} ETB | ${st.hasCommission ? `ውል: ዋና ስራ ${st.serviceCommissionPct || 0}% / እጥበት ${st.washCommissionPct || 0}%` : 'ኮሚሽን የለውም'}
-        </div>
+        <div style="margin-top:6px; font-size:12px; font-weight:700; color:var(--warning);">💵 ደመወዝ: ${money(st.baseSalary || 0)} ETB | ${st.hasCommission ? `ውል: ዋና ስራ ${st.serviceCommissionPct || 0}% / እጥበት ${st.washCommissionPct || 0}%` : 'ኮሚሽን የለውም'}</div>
       </div>
-
       <div style="display:flex; gap:6px; justify-content:center; margin-bottom:14px;">
         <button class="date-chip ${staffProfilePeriod === 'today' ? 'active' : ''}" onclick="window.setStaffProfilePeriod('today')">ዛሬ (Today)</button>
         <button class="date-chip ${staffProfilePeriod === 'month' ? 'active' : ''}" onclick="window.setStaffProfilePeriod('month')">ወርሃዊ (Month)</button>
         <button class="date-chip ${staffProfilePeriod === 'all' ? 'active' : ''}" onclick="window.setStaffProfilePeriod('all')">ሁሉም (All)</button>
       </div>
-
       ${payrollBoxHtml}
-
       <div class="profile-stats">
-        <div class="profile-stat">
-          <div class="label">Jobs (✂️/🧴)</div>
-          <div class="value">${stats.mainJobs} / ${stats.washJobs}</div>
-        </div>
-        <div class="profile-stat paid">
-          <div class="label">Work Value</div>
-          <div class="value">${money(stats.totalGenerated)}</div>
-        </div>
-        <div class="profile-stat" style="border-color:var(--warning);">
-          <div class="label">Commission</div>
-          <div class="value" style="color:var(--warning);">${money(stats.totalCommission)}</div>
-        </div>
+        <div class="profile-stat"><div class="label">Jobs (✂️/🧴)</div><div class="value">${stats.mainJobs} / ${stats.washJobs}</div></div>
+        <div class="profile-stat paid"><div class="label">Work Value</div><div class="value">${money(stats.totalGenerated)}</div></div>
+        <div class="profile-stat" style="border-color:var(--warning);"><div class="label">Commission</div><div class="value" style="color:var(--warning);">${money(stats.totalCommission)}</div></div>
       </div>
-
       <div class="history-section"><h4>📜 የስራ ዝርዝር (Work Log)</h4>${logsHtml}</div>
-
       <div style="display:flex; gap:8px; margin-top:16px;">
         <button class="btn btn-outline" onclick="window.closeStaffProfile(); window.openStaffModal('${st.id}')" style="margin-top:0;">✏️ Edit Contract</button>
         <button class="btn btn-danger" onclick="window.deleteStaffMember('${st.id}', '${escJs(st.name)}')" style="margin-top:0;">🗑️ Delete</button>
@@ -1409,10 +1440,7 @@ function showStaffProfile(staffId) {
   document.getElementById(STAFF_PROFILE_MODAL_ID)?.classList.add('open');
 }
 
-function closeStaffProfile() {
-  document.getElementById(STAFF_PROFILE_MODAL_ID)?.classList.remove('open');
-  currentStaffId = null;
-}
+function closeStaffProfile() { document.getElementById(STAFF_PROFILE_MODAL_ID)?.classList.remove('open'); currentStaffId = null; }
 
 // ═══════════════════════════════════════════
 // 💸 EXPENSES & 📊 REPORTS & ⚙️ SETTINGS
@@ -1450,6 +1478,38 @@ function setExpenseDateFilter(filter, btn) {
   renderExpenses();
 }
 
+function openEditExpenseModal(id) {
+  const exp = allExpenses.find(e => e.id === id);
+  if (!exp) return;
+  editingExpenseId = id;
+  document.getElementById('editExpCategory').value = exp.category || '';
+  document.getElementById('editExpAmount').value = Number(exp.amount) || 0;
+  document.getElementById('editExpDate').value = exp.date || todayStr();
+  document.getElementById('editExpNote').value = exp.note || '';
+  document.getElementById(EDIT_EXPENSE_MODAL_ID)?.classList.add('open');
+}
+
+function closeEditExpenseModal() {
+  document.getElementById(EDIT_EXPENSE_MODAL_ID)?.classList.remove('open');
+  editingExpenseId = null;
+}
+
+async function saveEditedExpense() {
+  if (!editingExpenseId) return;
+  const category = document.getElementById('editExpCategory').value.trim();
+  const amount = parseFloat(document.getElementById('editExpAmount').value);
+  const date = document.getElementById('editExpDate').value;
+  const note = document.getElementById('editExpNote').value.trim();
+  if (!category) return showToast('Category ያስፈልጋል', 'error');
+  if (isNaN(amount) || amount <= 0) return showToast('ትክክል ያለው ዋጋ ያስፈልጋል', 'error');
+  if (!date) return showToast('ቀን ያስፈልጋል', 'error');
+  try {
+    await updateDoc(doc(db, 'expenses', editingExpenseId), { category, amount, date, note });
+    showToast('✅ ወጪ ተሻሽሏል');
+    closeEditExpenseModal();
+  } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
+}
+
 async function deleteExpense(id) {
   if (!confirm('ወጪውን ማጥፋት?')) return;
   try { await deleteDoc(doc(db, 'expenses', id)); showToast('✅ ተጠፍቷል'); } catch (e) { showToast('❌ ስህተት', 'error'); }
@@ -1473,8 +1533,8 @@ function renderExpenses() {
   if (search) filtered = filtered.filter(e => (e.category || '').toLowerCase().includes(search) || (e.note || '').toLowerCase().includes(search));
   filtered.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
-  const filteredTotal = filtered.reduce((s, e) => s + (e.amount || 0), 0);
-  const allTotal = allExpenses.reduce((s, e) => s + (e.amount || 0), 0);
+  const filteredTotal = filtered.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const allTotal = allExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
   if (document.getElementById('expMonthTotal')) document.getElementById('expMonthTotal').textContent = money(filteredTotal);
   if (document.getElementById('expAllTotal')) document.getElementById('expAllTotal').textContent = money(allTotal);
 
@@ -1489,7 +1549,7 @@ function renderExpenses() {
   const start = (expensesPage - 1) * expensesPerPage;
   const paginated = filtered.slice(start, start + expensesPerPage);
 
-  el.innerHTML = paginated.map(e => `<div style="display:flex; justify-content:space-between; align-items:center; padding:12px; border-bottom:1px solid var(--border); gap:12px;"><div style="flex:1; min-width:0;"><div style="font-weight:600; font-size:13px; color:var(--text-main);">${esc(e.category)}</div><div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">📅 ${esc(e.date)}${e.note ? ' • 📝 ' + esc(e.note) : ''}${e.branch && state.plan === 'pro' ? ` • 🏢 ${esc(e.branch)}` : ''}</div></div><div style="font-weight:800; font-size:14px; color:var(--danger); white-space:nowrap;">${money(e.amount)} ETB</div><button onclick="window.deleteExpense('${e.id}')" style="background:rgba(239,68,68,0.1); color:var(--danger); padding:4px 8px; border-radius:6px; border:none; cursor:pointer;">🗑️</button></div>`).join('');
+  el.innerHTML = paginated.map(e => `<div style="display:flex; justify-content:space-between; align-items:center; padding:12px; border-bottom:1px solid var(--border); gap:12px;"><div style="flex:1; min-width:0;"><div style="font-weight:600; font-size:13px; color:var(--text-main);">${esc(e.category)}</div><div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">📅 ${esc(e.date)}${e.note ? ' • 📝 ' + esc(e.note) : ''}${e.branch && state.plan === 'pro' ? ` • 🏢 ${esc(e.branch)}` : ''}</div></div><div style="font-weight:800; font-size:14px; color:var(--danger); white-space:nowrap;">${money(e.amount)} ETB</div><div style="display:flex; gap:4px;"><button onclick="window.openEditExpenseModal('${e.id}')" title="Edit Expense" style="background:rgba(59,130,246,0.1); color:var(--info); padding:4px 8px; border-radius:6px; border:none; cursor:pointer;">✏️</button><button onclick="window.deleteExpense('${e.id}')" title="Delete Expense" style="background:rgba(239,68,68,0.1); color:var(--danger); padding:4px 8px; border-radius:6px; border:none; cursor:pointer;">🗑️</button></div></div>`).join('');
 
   renderPagination('expensesPagination', filtered.length, expensesPage, expensesPerPage, (p) => { expensesPage = p; renderExpenses(); }, (pp) => { expensesPerPage = pp; expensesPage = 1; renderExpenses(); });
 }
@@ -1519,12 +1579,12 @@ function renderReports() {
   let periodExpenses = allExpenses.filter(e => (e.date || '').startsWith(prefix));
   if (branchFilter !== 'all') { periodSales = periodSales.filter(o => o.branch === branchFilter); periodExpenses = periodExpenses.filter(e => e.branch === branchFilter); }
 
-  const revenue = periodSales.reduce((s, o) => s + (o.paidAmount || 0), 0);
-  const expenses = periodExpenses.reduce((s, e) => s + (e.amount || 0), 0);
-  const commissions = periodSales.reduce((s, o) => s + (o.totalCommission || 0), 0);
+  const revenue = periodSales.reduce((s, o) => s + (Number(o.paidAmount) || 0), 0);
+  const expenses = periodExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const commissions = periodSales.reduce((s, o) => s + (Number(o.totalCommission) || 0), 0);
   const profit = revenue - expenses;
-  const cashTotal = periodSales.filter(o => (o.paymentType || 'cash') === 'cash').reduce((s, o) => s + (o.paidAmount || 0), 0);
-  const transferTotal = periodSales.filter(o => o.paymentType === 'transfer').reduce((s, o) => s + (o.paidAmount || 0), 0);
+  const cashTotal = periodSales.filter(o => (o.paymentType || 'cash') === 'cash').reduce((s, o) => s + (Number(o.paidAmount) || 0), 0);
+  const transferTotal = periodSales.filter(o => o.paymentType === 'transfer').reduce((s, o) => s + (Number(o.paidAmount) || 0), 0);
 
   document.getElementById('repRevenue').textContent = money(revenue);
   document.getElementById('repExpenses').textContent = money(expenses);
