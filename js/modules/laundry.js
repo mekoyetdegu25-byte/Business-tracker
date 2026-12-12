@@ -825,7 +825,7 @@ async function completeOrder() {
 // ═══════════════════════════════════════════
 function getFilteredOrders() {
   const search = (document.getElementById('searchOrders')?.value || '').toLowerCase();
-  let filtered = [...allSales];
+  let filtered = allSales.filter(o => !o.orderDeleted);
 
   const branchFilter = state.plan === 'pro' ? (document.getElementById('orderBranchFilter')?.value || 'all') : 'all';
   if (branchFilter !== 'all') filtered = filtered.filter(o => o.branch === branchFilter);
@@ -972,27 +972,36 @@ async function saveEditedOrder() {
 
 async function deleteOrder(id) {
   const order = allSales.find(o => o.id === id);
-  if (!confirm(`የ "${order?.customer || 'Order'}" ትዕዛዝን ማጥፋት?`)) return;
+  if (!confirm(`የ "${order?.customer || 'Order'}" ትዕዛዝን ከዝርዝር ማጥፋት? (የሪፖርት ድምር አይቀንስም)`)) return;
   try {
-    await deleteDoc(doc(db, 'sales', id));
-    showToast('✅ Order ተጠፍቷል');
+    await updateDoc(doc(db, 'sales', id), { orderDeleted: true, deletedAt: serverTimestamp() });
+    allSales = allSales.map(o => o.id === id ? { ...o, orderDeleted: true } : o);
+    showToast('✅ Order ከዝርዝር ተወግዷል (ሪፖርት ተጠብቋል)');
+    renderOrders();
+    renderReports();
+    updateMobileHome();
   } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
 }
 
 async function deleteAllOrders() {
   const targets = getFilteredOrders();
   if (targets.length === 0) return showToast('የሚጠፋ Order የለም', 'error');
-  const msg = targets.length === allSales.length
-    ? `ሁሉንም ${targets.length} Orders በሙሉ ማጥፋት? ይህ መመለስ አይቻልም!`
-    : `የተጣሩትን ${targets.length} Orders በሙሉ ማጥፋት? ይህ መመለስ አይቻልም!`;
+  const msg = targets.length === allSales.filter(o => !o.orderDeleted).length
+    ? `የሚታዩትን ${targets.length} Orders ከዝርዝር ማጥፋት? (የሪፖርት ድምር አይቀንስም)`
+    : `የተጣሩትን ${targets.length} Orders ከዝርዝር ማጥፋት? (የሪፖርት ድምር አይቀንስም)`;
   if (!confirm(msg)) return;
 
   try {
+    const targetIds = new Set(targets.map(o => o.id));
     for (const o of targets) {
-      await deleteDoc(doc(db, 'sales', o.id));
+      await updateDoc(doc(db, 'sales', o.id), { orderDeleted: true, deletedAt: serverTimestamp() });
     }
+    allSales = allSales.map(o => targetIds.has(o.id) ? { ...o, orderDeleted: true } : o);
     ordersPage = 1;
-    showToast(`✅ ${targets.length} Orders ተጠፍተዋል`);
+    showToast(`✅ ${targets.length} Orders ከዝርዝር ተወግደዋል (ሪፖርት ተጠብቋል)`);
+    renderOrders();
+    renderReports();
+    updateMobileHome();
   } catch (e) { showToast('❌ ስህተት: ' + e.message, 'error'); }
 }
 
